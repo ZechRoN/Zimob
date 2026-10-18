@@ -7,7 +7,8 @@ import { TenantGuard } from "@/components/guards";
 import { TrialBanner } from "@/components/trial-banner";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Bell, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { PortalInbox } from "@/components/portal-inbox";
 
 export const Route = createFileRoute("/app")({
   component: AppLayout,
@@ -50,10 +51,7 @@ function Inner() {
               </div>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <button type="button" aria-label="Preferências de notificações" onClick={()=>navigate({to:"/app/configuracoes"})} className="relative h-9 w-9 inline-flex items-center justify-center rounded-lg border border-app-border bg-app-card text-app-text-muted hover:text-primary transition">
-                <Bell className="h-4 w-4" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
-              </button>
+              {data?.company?.id && <PortalInbox key={data.company.id} companyId={data.company.id} allowed={!!data.isSuperAdmin || ['owner','admin','financeiro'].includes(data.companyUser?.role ?? '')} preferences={!!data.isSuperAdmin || ['owner','admin'].includes(data.companyUser?.role ?? '')} />}
               <ThemeToggle />
             </div>
           </header>

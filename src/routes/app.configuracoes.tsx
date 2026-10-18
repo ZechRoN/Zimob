@@ -16,14 +16,17 @@ import { useState } from "react";
 import { Users, Plus, Trash2, Upload, ExternalLink } from "lucide-react";
 import { BookingLinkCard } from "@/components/booking-link-card";
 
-export const Route = createFileRoute("/app/configuracoes")({ component: Config });
+type ConfigTab = 'seguranca' | 'empresa' | 'equipe' | 'vitrine' | 'notificacoes';
+export const Route = createFileRoute("/app/configuracoes")({ component: Config, validateSearch: (search: Record<string, unknown>): { tab?: ConfigTab } => ({ tab: ['seguranca','empresa','equipe','vitrine','notificacoes'].includes(String(search.tab)) ? search.tab as ConfigTab : undefined }) });
 
 function Config() {
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { data: cu, refetch } = useCurrentUser();
   if (!cu?.company) return <div className="text-muted-foreground">Carregando...</div>;
   if (!cu.isSuperAdmin && (cu.isSuspended || !["owner", "admin"].includes(cu.companyUser?.role))) return <div className="space-y-6"><PageHeader title="Minha conta" description="Gerencie a segurança do seu acesso" /><AccountSecurity /></div>;
   return (<div><PageHeader title="Configurações" description="Personalize sua imobiliária" />
-    <Tabs defaultValue="empresa">
+    <Tabs value={tab ?? 'empresa'} onValueChange={value => navigate({ search: { tab: value as ConfigTab } })}>
       <TabsList className="mb-6 h-auto flex-wrap">
         <TabsTrigger value="seguranca">Minha conta</TabsTrigger>
         <TabsTrigger value="empresa">Imobiliária</TabsTrigger>

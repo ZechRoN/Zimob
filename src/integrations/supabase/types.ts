@@ -1,3 +1,11 @@
+import type { Person, PropertyInternal } from '@/lib/people-property'
+import type { RentalOccurrence, RentalOccurrenceEvent } from '@/lib/rental-occurrences'
+import type { RepairCredit } from '@/lib/repair-credits'
+import type { OccurrenceTask } from '@/lib/occurrence-checklist'
+import type { RentalGuarantee, RentalGuaranteeAlert } from '@/lib/rental-guarantees'
+import type { BankAccount, RentalDocument } from '@/lib/private-registry'
+import type { RentalContract, RentalCharge, RentalTerms, RentalChargeException, RentalClosing } from '@/lib/rentals'
+
 export type Json =
   | string
   | number
@@ -14,6 +22,59 @@ export type Database = {
   }
   public: {
     Tables: {
+      rental_guarantee: { Row: RentalGuarantee; Insert: never; Update: never; Relationships: [] }
+      rental_occurrence_task: { Row: OccurrenceTask; Insert: never; Update: never; Relationships: [] }
+      rental_repair_credit: { Row: RepairCredit; Insert: never; Update: never; Relationships: [] }
+      rental_occurrence: { Row: RentalOccurrence; Insert: never; Update: never; Relationships: [] }
+      rental_occurrence_event: { Row: RentalOccurrenceEvent; Insert: never; Update: never; Relationships: [] }
+      rental_closing: {
+        Row: RentalClosing
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      rental_charge_exception: {
+        Row: RentalChargeException
+        Insert: Omit<RentalChargeException, 'id' | 'created_at' | 'updated_at' | 'archived'> & { archived?: boolean }
+        Update: Partial<RentalChargeException>
+        Relationships: []
+      }
+      rental_contract: {
+        Row: RentalContract
+        Insert: RentalTerms & { company_id: string }
+        Update: Partial<RentalContract>
+        Relationships: []
+      }
+      rental_charge: {
+        Row: RentalCharge
+        Insert: Omit<RentalCharge, 'id' | 'archived' | 'created_at' | 'updated_at'>
+        Update: Partial<RentalCharge>
+        Relationships: []
+      }
+      person_bank_account: {
+        Row: BankAccount
+        Insert: Omit<BankAccount, 'id' | 'archived' | 'created_at' | 'updated_at'> & Partial<Pick<BankAccount, 'id' | 'archived'>>
+        Update: Partial<BankAccount>
+        Relationships: []
+      }
+      rental_document: {
+        Row: RentalDocument
+        Insert: Pick<RentalDocument, 'company_id' | 'title' | 'file_name' | 'mime_type' | 'file_size'> & Partial<Pick<RentalDocument, 'id' | 'person_id' | 'property_id' | 'occurrence_id' | 'contract_id'>>
+        Update: Partial<RentalDocument>
+        Relationships: []
+      }
+      person: {
+        Row: Person
+        Insert: Pick<Person, 'company_id' | 'kind' | 'name' | 'roles'> & Partial<Omit<Person, 'company_id' | 'kind' | 'name' | 'roles'>>
+        Update: Partial<Person>
+        Relationships: []
+      }
+      property_internal: {
+        Row: PropertyInternal
+        Insert: Pick<PropertyInternal, 'property_id' | 'company_id'> & Partial<Omit<PropertyInternal, 'property_id' | 'company_id'>>
+        Update: Partial<PropertyInternal>
+        Relationships: []
+      }
       app_config: {
         Row: {
           app_name: string | null
@@ -748,9 +809,32 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      rental_guarantee_current: { Row: RentalGuaranteeAlert; Relationships: [] }
+      rental_guarantee_missing: { Row: RentalGuaranteeAlert; Relationships: [] }
     }
     Functions: {
+      zimob_portal_quote_files: { Args: { input: Json }; Returns: Json }
+      zimob_portal_quote: { Args: { input: Json }; Returns: Json }
+      zimob_portal_inbox: { Args: { input: Json }; Returns: Json }
+      zimob_portal_read: { Args: { input: Json }; Returns: Json }
+      zimob_portal_attachment: { Args: { input: Json }; Returns: Json }
+      zimob_portal_conversation: { Args: { input: Json }; Returns: Json }
+      zimob_owner_request: { Args: { input: Json }; Returns: Json }
+      zimob_owner_portal: { Args: { input: Json }; Returns: Json }
+      zimob_owner_portal_access: { Args: { input: Json }; Returns: Json }
+      zimob_save_occurrence: { Args: { input: Json }; Returns: Json }
+      zimob_add_occurrence_message: { Args: { input: Json }; Returns: Json }
+      zimob_create_repair_credit: { Args: { input: Json }; Returns: Json }
+      zimob_occurrence_task: { Args: { input: Json }; Returns: Json }
+      zimob_save_rental_guarantee: { Args: { input: Json }; Returns: Json }
+      zimob_cancel_repair_credit: { Args: { input: Json }; Returns: Json }
+      zimob_rental_review: { Args: { input: Json }; Returns: Json }
+      zimob_pending_rental_closings: { Args: { input: Json }; Returns: Json }
+      zimob_occurrence_metrics: { Args: { input: Json }; Returns: Json }
+      zimob_close_rental: { Args: { input: Json }; Returns: Json }
+      zimob_cancel_rental_closing: { Args: { input: Json }; Returns: Json }
+      zimob_rental_preview: { Args: { input: Json }; Returns: Json }
+      zimob_save_property: { Args: { input: Json }; Returns: Json }
       zimob_delete_company: { Args: { input: Json }; Returns: Json }
       zimob_bootstrap: { Args: { input: Json }; Returns: Json }
       zimob_create_company: { Args: { input: Json }; Returns: Json }

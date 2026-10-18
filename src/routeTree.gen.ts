@@ -15,6 +15,9 @@ import { Route as DemoRouteImport } from './routes/demo'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as EsqueciSenhaRouteImport } from './routes/esqueci-senha'
 import { Route as MasterRouteImport } from './routes/master'
+import { Route as ProprietarioRouteImport } from './routes/proprietario'
+import { Route as ProprietarioRecuperarRouteImport } from './routes/proprietario-recuperar'
+import { Route as ProprietarioSenhaRouteImport } from './routes/proprietario-senha'
 import { Route as ResetSenhaRouteImport } from './routes/reset-senha'
 import { Route as TrocarSenhaRouteImport } from './routes/trocar-senha'
 import { Route as AppAiGrowthRouteImport } from './routes/app.ai-growth'
@@ -25,7 +28,9 @@ import { Route as AppEquipeRouteImport } from './routes/app.equipe'
 import { Route as AppFinanceiroRouteImport } from './routes/app.financeiro'
 import { Route as AppImoveisRouteImport } from './routes/app.imoveis'
 import { Route as AppLeadsRouteImport } from './routes/app.leads'
+import { Route as AppLocacoesRouteImport } from './routes/app.locacoes'
 import { Route as AppOnboardingRouteImport } from './routes/app.onboarding'
+import { Route as AppPessoasRouteImport } from './routes/app.pessoas'
 import { Route as AppPipelineRouteImport } from './routes/app.pipeline'
 import { Route as AppPlanoRouteImport } from './routes/app.plano'
 import { Route as AppPropostasRouteImport } from './routes/app.propostas'
@@ -79,6 +84,21 @@ const MasterRoute = MasterRouteImport.update({
   path: '/master',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProprietarioRoute = ProprietarioRouteImport.update({
+  id: '/proprietario',
+  path: '/proprietario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProprietarioRecuperarRoute = ProprietarioRecuperarRouteImport.update({
+  id: '/proprietario-recuperar',
+  path: '/proprietario-recuperar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProprietarioSenhaRoute = ProprietarioSenhaRouteImport.update({
+  id: '/proprietario-senha',
+  path: '/proprietario-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetSenhaRoute = ResetSenhaRouteImport.update({
   id: '/reset-senha',
   path: '/reset-senha',
@@ -129,9 +149,19 @@ const AppLeadsRoute = AppLeadsRouteImport.update({
   path: '/leads',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLocacoesRoute = AppLocacoesRouteImport.update({
+  id: '/locacoes',
+  path: '/locacoes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOnboardingRoute = AppOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPessoasRoute = AppPessoasRouteImport.update({
+  id: '/pessoas',
+  path: '/pessoas',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPipelineRoute = AppPipelineRouteImport.update({
@@ -252,6 +282,9 @@ export interface FileRoutesByFullPath {
   '/entrar': typeof EntrarRoute
   '/esqueci-senha': typeof EsqueciSenhaRoute
   '/master': typeof MasterRouteWithChildren
+  '/proprietario': typeof ProprietarioRoute
+  '/proprietario-recuperar': typeof ProprietarioRecuperarRoute
+  '/proprietario-senha': typeof ProprietarioSenhaRoute
   '/reset-senha': typeof ResetSenhaRoute
   '/trocar-senha': typeof TrocarSenhaRoute
   '/app/ai-growth': typeof AppAiGrowthRoute
@@ -262,7 +295,9 @@ export interface FileRoutesByFullPath {
   '/app/financeiro': typeof AppFinanceiroRoute
   '/app/imoveis': typeof AppImoveisRoute
   '/app/leads': typeof AppLeadsRoute
+  '/app/locacoes': typeof AppLocacoesRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/pessoas': typeof AppPessoasRoute
   '/app/pipeline': typeof AppPipelineRoute
   '/app/plano': typeof AppPlanoRoute
   '/app/propostas': typeof AppPropostasRoute
@@ -293,6 +328,9 @@ export interface FileRoutesByTo {
   '/entrar': typeof EntrarRoute
   '/esqueci-senha': typeof EsqueciSenhaRoute
   '/master': typeof MasterRouteWithChildren
+  '/proprietario': typeof ProprietarioRoute
+  '/proprietario-recuperar': typeof ProprietarioRecuperarRoute
+  '/proprietario-senha': typeof ProprietarioSenhaRoute
   '/reset-senha': typeof ResetSenhaRoute
   '/trocar-senha': typeof TrocarSenhaRoute
   '/app/ai-growth': typeof AppAiGrowthRoute
@@ -303,7 +341,9 @@ export interface FileRoutesByTo {
   '/app/financeiro': typeof AppFinanceiroRoute
   '/app/imoveis': typeof AppImoveisRoute
   '/app/leads': typeof AppLeadsRoute
+  '/app/locacoes': typeof AppLocacoesRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/pessoas': typeof AppPessoasRoute
   '/app/pipeline': typeof AppPipelineRoute
   '/app/plano': typeof AppPlanoRoute
   '/app/propostas': typeof AppPropostasRoute
@@ -335,6 +375,9 @@ export interface FileRoutesById {
   '/entrar': typeof EntrarRoute
   '/esqueci-senha': typeof EsqueciSenhaRoute
   '/master': typeof MasterRouteWithChildren
+  '/proprietario': typeof ProprietarioRoute
+  '/proprietario-recuperar': typeof ProprietarioRecuperarRoute
+  '/proprietario-senha': typeof ProprietarioSenhaRoute
   '/reset-senha': typeof ResetSenhaRoute
   '/trocar-senha': typeof TrocarSenhaRoute
   '/app/ai-growth': typeof AppAiGrowthRoute
@@ -345,7 +388,9 @@ export interface FileRoutesById {
   '/app/financeiro': typeof AppFinanceiroRoute
   '/app/imoveis': typeof AppImoveisRoute
   '/app/leads': typeof AppLeadsRoute
+  '/app/locacoes': typeof AppLocacoesRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/pessoas': typeof AppPessoasRoute
   '/app/pipeline': typeof AppPipelineRoute
   '/app/plano': typeof AppPlanoRoute
   '/app/propostas': typeof AppPropostasRoute
@@ -378,6 +423,9 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/esqueci-senha'
     | '/master'
+    | '/proprietario'
+    | '/proprietario-recuperar'
+    | '/proprietario-senha'
     | '/reset-senha'
     | '/trocar-senha'
     | '/app/ai-growth'
@@ -388,7 +436,9 @@ export interface FileRouteTypes {
     | '/app/financeiro'
     | '/app/imoveis'
     | '/app/leads'
+    | '/app/locacoes'
     | '/app/onboarding'
+    | '/app/pessoas'
     | '/app/pipeline'
     | '/app/plano'
     | '/app/propostas'
@@ -419,6 +469,9 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/esqueci-senha'
     | '/master'
+    | '/proprietario'
+    | '/proprietario-recuperar'
+    | '/proprietario-senha'
     | '/reset-senha'
     | '/trocar-senha'
     | '/app/ai-growth'
@@ -429,7 +482,9 @@ export interface FileRouteTypes {
     | '/app/financeiro'
     | '/app/imoveis'
     | '/app/leads'
+    | '/app/locacoes'
     | '/app/onboarding'
+    | '/app/pessoas'
     | '/app/pipeline'
     | '/app/plano'
     | '/app/propostas'
@@ -460,6 +515,9 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/esqueci-senha'
     | '/master'
+    | '/proprietario'
+    | '/proprietario-recuperar'
+    | '/proprietario-senha'
     | '/reset-senha'
     | '/trocar-senha'
     | '/app/ai-growth'
@@ -470,7 +528,9 @@ export interface FileRouteTypes {
     | '/app/financeiro'
     | '/app/imoveis'
     | '/app/leads'
+    | '/app/locacoes'
     | '/app/onboarding'
+    | '/app/pessoas'
     | '/app/pipeline'
     | '/app/plano'
     | '/app/propostas'
@@ -502,6 +562,9 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute
   EsqueciSenhaRoute: typeof EsqueciSenhaRoute
   MasterRoute: typeof MasterRouteWithChildren
+  ProprietarioRoute: typeof ProprietarioRoute
+  ProprietarioRecuperarRoute: typeof ProprietarioRecuperarRoute
+  ProprietarioSenhaRoute: typeof ProprietarioSenhaRoute
   ResetSenhaRoute: typeof ResetSenhaRoute
   TrocarSenhaRoute: typeof TrocarSenhaRoute
   ImoveisSlugRoute: typeof ImoveisSlugRoute
@@ -552,6 +615,27 @@ declare module '@tanstack/react-router' {
       path: '/master'
       fullPath: '/master'
       preLoaderRoute: typeof MasterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proprietario': {
+      id: '/proprietario'
+      path: '/proprietario'
+      fullPath: '/proprietario'
+      preLoaderRoute: typeof ProprietarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proprietario-recuperar': {
+      id: '/proprietario-recuperar'
+      path: '/proprietario-recuperar'
+      fullPath: '/proprietario-recuperar'
+      preLoaderRoute: typeof ProprietarioRecuperarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proprietario-senha': {
+      id: '/proprietario-senha'
+      path: '/proprietario-senha'
+      fullPath: '/proprietario-senha'
+      preLoaderRoute: typeof ProprietarioSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-senha': {
@@ -624,11 +708,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLeadsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/locacoes': {
+      id: '/app/locacoes'
+      path: '/locacoes'
+      fullPath: '/app/locacoes'
+      preLoaderRoute: typeof AppLocacoesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/onboarding': {
       id: '/app/onboarding'
       path: '/onboarding'
       fullPath: '/app/onboarding'
       preLoaderRoute: typeof AppOnboardingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/pessoas': {
+      id: '/app/pessoas'
+      path: '/pessoas'
+      fullPath: '/app/pessoas'
+      preLoaderRoute: typeof AppPessoasRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/pipeline': {
@@ -797,7 +895,9 @@ interface AppRouteChildren {
   AppFinanceiroRoute: typeof AppFinanceiroRoute
   AppImoveisRoute: typeof AppImoveisRoute
   AppLeadsRoute: typeof AppLeadsRoute
+  AppLocacoesRoute: typeof AppLocacoesRoute
   AppOnboardingRoute: typeof AppOnboardingRoute
+  AppPessoasRoute: typeof AppPessoasRoute
   AppPipelineRoute: typeof AppPipelineRoute
   AppPlanoRoute: typeof AppPlanoRoute
   AppPropostasRoute: typeof AppPropostasRoute
@@ -814,7 +914,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppFinanceiroRoute: AppFinanceiroRoute,
   AppImoveisRoute: AppImoveisRoute,
   AppLeadsRoute: AppLeadsRoute,
+  AppLocacoesRoute: AppLocacoesRoute,
   AppOnboardingRoute: AppOnboardingRoute,
+  AppPessoasRoute: AppPessoasRoute,
   AppPipelineRoute: AppPipelineRoute,
   AppPlanoRoute: AppPlanoRoute,
   AppPropostasRoute: AppPropostasRoute,
@@ -874,6 +976,9 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   EsqueciSenhaRoute: EsqueciSenhaRoute,
   MasterRoute: MasterRouteWithChildren,
+  ProprietarioRoute: ProprietarioRoute,
+  ProprietarioRecuperarRoute: ProprietarioRecuperarRoute,
+  ProprietarioSenhaRoute: ProprietarioSenhaRoute,
   ResetSenhaRoute: ResetSenhaRoute,
   TrocarSenhaRoute: TrocarSenhaRoute,
   ImoveisSlugRoute: ImoveisSlugRoute,

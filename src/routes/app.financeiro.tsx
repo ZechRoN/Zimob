@@ -22,14 +22,15 @@ import { FIN_REV_CATEGORIES, FIN_COST_CATEGORIES } from "@/lib/demo-data";
 export const Route = createFileRoute("/app/financeiro")({ component: Page });
 
 function Page() {
-  const { data: cu } = useCurrentUser();
+  const currentUser = useCurrentUser();
+  const cu = currentUser.data;
   const qc = useQueryClient();
   const costs = useQuery({ queryKey: ["costs", cu?.company?.id], enabled: !!cu?.company?.id,
-    queryFn: async () => { const { data } = await supabase.from("operational_cost").select("*").eq("company_id", cu!.company.id).order("date", { ascending: false }); return data ?? []; } });
+    queryFn: async () => { const { data, error } = await supabase.from("operational_cost").select("*").eq("company_id", cu!.company.id).order("date", { ascending: false }); if (error) throw error; return data ?? []; } });
   const revs = useQuery({ queryKey: ["revs", cu?.company?.id], enabled: !!cu?.company?.id,
-    queryFn: async () => { const { data } = await supabase.from("revenue").select("*").eq("company_id", cu!.company.id).order("date", { ascending: false }); return data ?? []; } });
+    queryFn: async () => { const { data, error } = await supabase.from("revenue").select("*").eq("company_id", cu!.company.id).order("date", { ascending: false }); if (error) throw error; return data ?? []; } });
   const comms = useQuery({ queryKey: ["comm-fin", cu?.company?.id], enabled: !!cu?.company?.id,
-    queryFn: async () => { const { data } = await supabase.from("commission").select("*").eq("company_id", cu!.company.id).order("date", { ascending: false }); return data ?? []; } });
+    queryFn: async () => { const { data, error } = await supabase.from("commission").select("*").eq("company_id", cu!.company.id).order("date", { ascending: false }); if (error) throw error; return data ?? []; } });
   const addCost = useMutation({
     mutationFn: async (f: any) => {
       const { error } = await supabase.from("operational_cost").insert({ company_id: cu!.company.id, description: f.description, category: f.category, amount: Number(f.amount), date: f.date });
@@ -54,6 +55,11 @@ function Page() {
 
   const finance6m=Array.from({length:6},(_,i)=>{const d=new Date();d.setMonth(d.getMonth()-5+i);const key=d.toISOString().slice(0,7);return{month:d.toLocaleDateString('pt-BR',{month:'short'}),receitas:(revs.data||[]).filter((x:any)=>x.date?.startsWith(key)).reduce((sum:number,x:any)=>sum+Number(x.amount),0),despesas:(costs.data||[]).filter((x:any)=>x.date?.startsWith(key)).reduce((sum:number,x:any)=>sum+Number(x.amount),0)}});
 
+  if (currentUser.isError) return <div role="alert" className="space-y-3"><PageHeader title="Financeiro" /><p>Não foi possível conferir o acesso ao financeiro.</p><Button variant="outline" onClick={() => currentUser.refetch()}>Tentar novamente</Button></div>;
+  if (currentUser.loading) return <div className="space-y-3"><PageHeader title="Financeiro" /><p role="status">Conferindo acesso…</p></div>;
+  if (!cu?.company?.id) return <div className="space-y-3"><PageHeader title="Financeiro" /><p>Selecione uma imobiliária para consultar o financeiro.</p></div>;
+  if (costs.isError || revs.isError || comms.isError) return <div role="alert" className="space-y-3"><PageHeader title="Financeiro" /><p>Não foi possível carregar todos os dados financeiros. Os totais estão indisponíveis até concluir a consulta.</p><Button variant="outline" disabled={costs.isFetching || revs.isFetching || comms.isFetching} onClick={() => { void Promise.all([costs.refetch(), revs.refetch(), comms.refetch()]); }}>Tentar novamente</Button></div>;
+  if (costs.isPending || revs.isPending || comms.isPending) return <div className="space-y-3"><PageHeader title="Financeiro" /><p role="status">Carregando receitas, despesas e comissões…</p></div>;
   return (<div className="space-y-6">
     <PageHeader title="Financeiro" actions={
       <div className="flex gap-2">

@@ -7,7 +7,7 @@ import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { AuthLayout } from './auth-layout'
 
-export function PasswordForm({ recovery = false }: { recovery?: boolean }) {
+export function PasswordForm({ recovery = false,returnTo='/entrar',resetPath='/reset-senha' }: { recovery?: boolean;returnTo?:'/entrar'|'/proprietario';resetPath?:'/reset-senha'|'/proprietario-senha' }) {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('')
@@ -16,14 +16,14 @@ export function PasswordForm({ recovery = false }: { recovery?: boolean }) {
     const form = new FormData(e.currentTarget)
     try {
       if (recovery) {
-        const { error } = await supabase.auth.resetPasswordForEmail(String(form.get('email')).trim(), { redirectTo: window.location.origin + '/reset-senha' })
+        const { error } = await supabase.auth.resetPasswordForEmail(String(form.get('email')).trim(), { redirectTo: window.location.origin + resetPath })
         if(error) throw error
         setMessage('Se houver uma conta com esse email, você receberá as instruções de recuperação.')
       } else {
         if (form.get('password') !== form.get('confirmation')) throw new Error('As senhas devem ser iguais')
         const { error } = await supabase.auth.updateUser({ password: String(form.get('password')) })
         if(error) throw error
-        await supabase.auth.signOut(); navigate({to:'/entrar'})
+        await supabase.auth.signOut(); navigate({to:returnTo})
       }
     } catch(e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o acesso') }
     finally {setBusy(false)}
@@ -38,6 +38,6 @@ export function PasswordForm({ recovery = false }: { recovery?: boolean }) {
       <Button disabled={busy}>{busy?'Aguarde...':recovery?'Enviar instruções':'Salvar senha'}</Button>
     </form>}
     {message && <p role="status">{message}</p>}{error && <p role="alert" className="text-destructive">{error}</p>}
-    <Link to="/entrar" className="text-primary underline">Voltar para entrada</Link>
+    <Link to={returnTo} className="text-primary underline">Voltar para entrada</Link>
   </div></AuthLayout>
 }

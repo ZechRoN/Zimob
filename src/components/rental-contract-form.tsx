@@ -1,0 +1,249 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { RentalContract, RentalTerms } from "@/lib/rentals";
+import { registryError } from "@/lib/people-property";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+function PartySelect({
+  companyId,
+  name,
+  label,
+  value,
+  role,
+}: {
+  companyId: string;
+  name: string;
+  label: string;
+  value?: string;
+  role: "property" | "landlord" | "tenant";
+}) {
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(value || "");
+  const q = useQuery({
+    queryKey: ["rental-options", companyId, role, search, selected],
+    queryFn: async () => {
+      const term = search.replace(/[%_]/g, "").slice(0, 100);
+      if (role === "property") {
+        const { data, error } = await supabase
+          .from("property")
+          .select("id,title")
+          .eq("company_id", companyId)
+          .ilike("title", "%" + term + "%")
+          .order("title")
+          .order("id")
+          .limit(30);
+        if (error) throw error;
+        if (selected && !data.some((row) => row.id === selected)) {
+          const current = await supabase
+            .from("property")
+            .select("id,title")
+            .eq("company_id", companyId)
+            .eq("id", selected)
+            .single();
+          if (current.error) throw current.error;
+          data.unshift(current.data);
+        }
+        return data.map((row) => ({ id: row.id, label: row.title }));
+      }
+      const { data, error } = await supabase
+        .from("person")
+        .select("id,name")
+        .eq("company_id", companyId)
+        .eq("archived", false)
+        .overlaps("roles", role === "landlord" ? ["locador", "proprietario"] : ["locatario"])
+        .ilike("name", "%" + term + "%")
+        .order("name")
+        .order("id")
+        .limit(30);
+      if (error) throw error;
+      if (selected && !data.some((row) => row.id === selected)) {
+        const current = await supabase
+          .from("person")
+          .select("id,name")
+          .eq("company_id", companyId)
+          .eq("id", selected)
+          .single();
+        if (current.error) throw current.error;
+        data.unshift(current.data);
+      }
+      return data.map((row) => ({ id: row.id, label: row.name }));
+    },
+  });
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={name}>{label}</Label>
+      <Input
+        aria-label={"Pesquisar " + label.toLowerCase()}
+        placeholder="Digite para buscar (até 30 resultados)"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <select
+        id={name}
+        name={name}
+        required
+        value={selected}
+        onChange={(e) => setSelected(e.target.value)}
+        className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
+      >
+        <option value="">Selecione</option>
+        {q.data?.map((row) => (
+          <option key={row.id} value={row.id}>
+            {row.label}
+          </option>
+        ))}
+      </select>
+      {q.isPending && <p className="text-xs">Buscando…</p>}
+      {q.isError && (
+        <p role="alert" className="text-sm">
+          {registryError(q.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function RentalContractForm({
+  companyId,
+  contract,
+  pending,
+  onSave,
+}: {
+  companyId: string;
+  contract?: RentalContract;
+  pending: boolean;
+  onSave: (terms: RentalTerms) => void;
+}) {
+  const field = (name: keyof RentalTerms, label: string, type = "text", props = {}) => (
+    <div key={name}>
+      <Label htmlFor={"contract-" + name}>{label}</Label>
+      <Input
+        id={"contract-" + name}
+        name={name}
+        type={type}
+        defaultValue={contract?.[name] ?? ""}
+        required
+        {...props}
+      />
+    </div>
+  );
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        const text = (key: string) => String(data.get(key) || "").trim();
+        onSave({
+          code: text("code"),
+          property_id: text("property_id"),
+          landlord_id: text("landlord_id"),
+          tenant_id: text("tenant_id"),
+          start_date: text("start_date"),
+          end_date: text("end_date"),
+          rent: Number(text("rent")),
+          admin_rate: Number(text("admin_rate")),
+          due_day: Number(text("due_day")),
+          due_month_offset: Number(text("due_month_offset")),
+          proration: text("proration") as RentalTerms["proration"],
+          notes: text("notes") || null,
+        });
+      }}
+    >
+      <fieldset disabled={pending} className="space-y-4">
+        {field("code", "Código do contrato", "text", { maxLength: 60 })}
+        <PartySelect
+          companyId={companyId}
+          name="property_id"
+          label="Imóvel"
+          value={contract?.property_id}
+          role="property"
+        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <PartySelect
+            companyId={companyId}
+            name="landlord_id"
+            label="Locador"
+            value={contract?.landlord_id}
+            role="landlord"
+          />
+          <PartySelect
+            companyId={companyId}
+            name="tenant_id"
+            label="Locatário"
+            value={contract?.tenant_id}
+            role="tenant"
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {field("start_date", "Início (inclusive)", "date", {
+            min: "1900-01-01",
+            max: "2199-12-31",
+          })}
+          {field("end_date", "Fim previsto (inclusive)", "date", {
+            min: "1900-01-01",
+            max: "2199-12-31",
+          })}
+          {field("rent", "Aluguel mensal (R$)", "number", {
+            min: "0.01",
+            max: "999999999.99",
+            step: "0.01",
+          })}
+          {field("admin_rate", "Administração sobre aluguel (%)", "number", {
+            min: "0",
+            max: "100",
+            step: "0.01",
+          })}
+          {field("due_day", "Dia do vencimento", "number", { min: 1, max: 31, step: 1 })}
+          <div>
+            <Label htmlFor="due_month_offset">Mês do vencimento</Label>
+            <select
+              id="due_month_offset"
+              name="due_month_offset"
+              required
+              defaultValue={contract?.due_month_offset ?? ""}
+              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+            >
+              <option value="">Selecione</option>
+              <option value="0">Na própria competência</option>
+              <option value="1">No mês seguinte</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <Label htmlFor="proration">Aluguel em mês parcial</Label>
+          <select
+            id="proration"
+            name="proration"
+            required
+            defaultValue={contract?.proration || ""}
+            className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+          >
+            <option value="">Selecione a regra acordada</option>
+            <option value="actual_days">Proporcional aos dias reais do mês</option>
+            <option value="full_month">Integral quando houver ocupação no mês</option>
+          </select>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Administração incide no aluguel calculado, sem encargos. Vencimentos em dias inexistentes
+          passam para o último dia do mês. Ativar congela os termos; aditivos ainda não estão
+          disponíveis.
+        </p>
+        <div>
+          <Label htmlFor="contract-notes">Observações</Label>
+          <Textarea
+            id="contract-notes"
+            name="notes"
+            maxLength={4000}
+            defaultValue={contract?.notes || ""}
+          />
+        </div>
+        <Button type="submit">{pending ? "Salvando…" : "Salvar rascunho"}</Button>
+      </fieldset>
+    </form>
+  );
+}

@@ -9,6 +9,7 @@ import {
   SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/use-auth";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { motion } from "framer-motion";
 
 const GROUPS = [
@@ -18,6 +19,8 @@ const GROUPS = [
       { title: "Dashboard", url: "/app/dashboard", icon: LayoutDashboard },
       { title: "Leads",     url: "/app/leads",     icon: Users },
       { title: "Imóveis",   url: "/app/imoveis",   icon: Home },
+      { title: "Pessoas",   url: "/app/pessoas",   icon: UsersRound },
+      { title: "Locações",  url: "/app/locacoes",  icon: FileText },
       { title: "Pipeline",  url: "/app/pipeline",  icon: KanbanSquare },
       { title: "Visitas",   url: "/app/visitas",   icon: Calendar },
       { title: "Propostas", url: "/app/propostas", icon: FileText },
@@ -44,6 +47,7 @@ const GROUPS = [
 export function SidebarTenant() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { signOut, user } = useAuth();
+  const { data: currentUser } = useCurrentUser();
   return (
     <Sidebar collapsible="icon" className="border-r border-app-border bg-sidebar text-sidebar-foreground">
       <SidebarHeader className="border-b border-app-border bg-sidebar">
@@ -56,6 +60,7 @@ export function SidebarTenant() {
             <SidebarGroupContent>
               <SidebarMenu>
                 {g.items.map((it) => {
+                  if((it.url === '/app/pessoas' || it.url === '/app/locacoes') && !currentUser?.isSuperAdmin && !['owner','admin','financeiro'].includes(currentUser?.companyUser?.role)) return null;
                   const active = pathname === it.url;
                   return (
                     <SidebarMenuItem key={it.url}>
