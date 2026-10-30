@@ -8,6 +8,7 @@ import { rentalMoney, type RentalClosing } from "@/lib/rentals";
 import { registryError } from "@/lib/people-property";
 import { toast } from "sonner";
 import { rentalStatement } from '@/lib/rental-statement';
+import { cashSummary } from '@/lib/rental-cash-summary';
 
 export type CashEntry = {
   id: string;
@@ -52,17 +53,17 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
     onError: (e) => toast.error(registryError(e)),
   });
   const rows = q.data ?? [];
+  const receipt=cashSummary(closing.snapshot.preview.tenant_total,rows.filter(row=>row.kind==='receipt'));
+  const transfer=cashSummary(closing.snapshot.preview.owner_total,rows.filter(row=>row.kind==='transfer'));
+  const labels:Record<string,string>={open:'Em aberto',partial:'Parcial',settled:'Valor previsto registrado',excess:'Valor excedente — conferir'};
   const downloadPayments = () => {
     const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
     const statement=rentalStatement(closing);
+    const summary=`<h2>Resumo de pagamentos manuais</h2><p>Recebido: ${escape(rentalMoney(receipt.paid))} · Repassado: ${escape(rentalMoney(transfer.paid))}</p><p>Pendente do locatário: ${escape(rentalMoney(receipt.pending))} · Repasse pendente: ${escape(rentalMoney(transfer.pending))}</p><p>Excedente recebido: ${escape(rentalMoney(receipt.excess))} · Excedente repassado: ${escape(rentalMoney(transfer.excess))}</p>`;
     const payments='<h2>Pagamentos registrados manualmente</h2><p>Registros informados pela imobiliária; confira os comprovantes. Estornos aparecem com valor negativo.</p><table><thead><tr><th>Tipo</th><th>Data</th><th>Valor</th><th>Referência</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+escape(row.kind==='receipt'?'Recebimento':'Repasse')+'</td><td>'+escape(row.paid_on)+'</td><td>'+escape(rentalMoney((row.reverses_id?-1:1)*Number(row.amount)))+'</td><td>'+escape(row.reference)+'</td></tr>').join('')+'</tbody></table>';
-    const url=URL.createObjectURL(new Blob([statement.html.replace('</body>',payments+'</body>')],{type:'text/html;charset=utf-8'}));
+    const url=URL.createObjectURL(new Blob([statement.html.replace('</body>',summary+payments+'</body>')],{type:'text/html;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download=`pagamentos-${closing.id}.html`;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   };
-  const total = (kind: string) =>
-    rows
-      .filter((x) => x.kind === kind)
-      .reduce((n, x) => n + (x.reverses_id ? -1 : 1) * Number(x.amount), 0);
   return (
     <section className="space-y-3 rounded-lg border p-3">
       <h3 className="font-semibold">Recebimentos e repasses</h3>
@@ -81,14 +82,18 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
       ) : (
         <>
           <p>
-            Recebido: {rentalMoney(total("receipt"))} · Repassado: {rentalMoney(total("transfer"))}
+            Recebido: {rentalMoney(receipt.paid)} · Repassado: {rentalMoney(transfer.paid)}
           </p>
           <p>
             Locatário pendente:{" "}
-            {rentalMoney(closing.snapshot.preview.tenant_total - total("receipt"))} · Repasse
+            {rentalMoney(receipt.pending)} · Repasse
             previsto pendente:{" "}
-            {rentalMoney(closing.snapshot.preview.owner_total - total("transfer"))}
+            {rentalMoney(transfer.pending)}
           </p>
+          <p className="text-sm">Recebimento: {labels[receipt.status]} · Repasse: {labels[transfer.status]}</p>
+          {closing.snapshot.preview.owner_total<0&&<p className="text-sm">Saldo do locador a cobrir no fechamento: {rentalMoney(-closing.snapshot.preview.owner_total)}. Não há repasse positivo previsto.</p>}
+          {closing.snapshot.preview.tenant_total<0&&<p className="text-sm">Crédito previsto ao locatário: {rentalMoney(-closing.snapshot.preview.tenant_total)}. Não há cobrança positiva prevista.</p>}
+          {(receipt.excess>0||transfer.excess>0)&&<p role="alert" className="rounded border p-3 text-sm">Excedente recebido: {rentalMoney(receipt.excess)} · Excedente repassado: {rentalMoney(transfer.excess)}. Confira os comprovantes; nenhum crédito futuro será lançado automaticamente.</p>}
           {rows.map((row) => (
             <article key={row.id} className="rounded border p-2 text-sm">
               <p>
