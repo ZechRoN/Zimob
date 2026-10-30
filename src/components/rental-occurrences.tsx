@@ -570,6 +570,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
                 Atualizar atendimento
               </Button>
               <PortalConversation key={"portal-"+view.id} occurrenceId={view.id} staff onBusyChange={setPortalBusy} />
+              <details className="rounded-lg border p-3"><summary className="cursor-pointer font-medium">Histórico interno, tarefas e créditos</summary>
               <OccurrenceHistory key={view.id} row={view} />
               <OccurrenceChecklist key={"checklist-" + view.id} row={view} disabled={documentsBusy || creditBusy} onBusyChange={setChecklistBusy} />
               <h3 className="font-semibold">Fotos e comprovantes privados</h3>
@@ -577,7 +578,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
               <RentalRepairCredits row={view} disabled={documentsBusy || checklistBusy} onBusyChange={setCreditBusy} onStale={() => {
                 qc.invalidateQueries({ queryKey: key });
                 setView(null);
-              }} />
+              }} /></details>
             </>
           )}
         </DialogContent>

@@ -44,8 +44,8 @@ export function RentalPreview({ contract, initialMonth }: { contract: RentalCont
       </div>
       {!validMonth ? (
         <p>Selecione uma competência válida.</p>
-      ) : q.isPending ? (
-        <p>Calculando…</p>
+      ) : q.isPending || q.isFetching ? (
+        <p role="status">Atualizando aluguel, encargos e totais desta competência…</p>
       ) : q.isError ? (
         <div role="alert">
           <p>{registryError(q.error)}</p>
@@ -59,6 +59,7 @@ export function RentalPreview({ contract, initialMonth }: { contract: RentalCont
             {q.data.days} de {q.data.month_days} dias no mês · Vencimento calculado:{" "}
             {q.data.due_date.split("-").reverse().join("/")}
           </p>
+          <p className="text-sm text-muted-foreground">Só entram os encargos cuja primeira e última competência incluam {month}. Confira essas datas no cadastro do encargo. O mês de vencimento pode ser diferente da competência.</p>
           {!q.data.days && (
             <p className="rounded-md border p-3">
               Competência fora do período do contrato. Nenhum valor calculado.

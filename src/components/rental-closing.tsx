@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RentalCash } from '@/components/rental-cash';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -323,6 +324,7 @@ export function RentalClosing({ contract, month }: { contract: RentalContract; m
                 Registro: {view.id} · Aprovado em {new Date(view.closed_at).toLocaleString("pt-BR")}
               </p>
               <Snapshot snapshot={view.snapshot} />
+              <RentalCash key={view.id} closing={view} />
               <Button variant="outline" disabled={statement.isPending || cancel.isPending} onClick={() => statement.mutate()}>
                 {statement.isPending ? "Preparando demonstrativo…" : "Baixar demonstrativo mensal"}
               </Button>

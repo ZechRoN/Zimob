@@ -118,7 +118,7 @@ export function RentalContractForm({
   pending: boolean;
   onSave: (terms: RentalTerms) => void;
 }) {
-  const field = (name: keyof RentalTerms, label: string, type = "text", props = {}) => (
+  const field = (name: Exclude<keyof RentalTerms, "waive_first_admin">, label: string, type = "text", props = {}) => (
     <div key={name}>
       <Label htmlFor={"contract-" + name}>{label}</Label>
       <Input
@@ -147,6 +147,8 @@ export function RentalContractForm({
           end_date: text("end_date"),
           rent: Number(text("rent")),
           admin_rate: Number(text("admin_rate")),
+          letting_rate: Number(text("letting_rate")),
+          waive_first_admin: data.get("waive_first_admin") === "on",
           due_day: Number(text("due_day")),
           due_month_offset: Number(text("due_month_offset")),
           proration: text("proration") as RentalTerms["proration"],
@@ -155,7 +157,13 @@ export function RentalContractForm({
       }}
     >
       <fieldset disabled={pending} className="space-y-4">
-        {field("code", "Código do contrato", "text", { maxLength: 60 })}
+        <div className="rounded-lg border p-3 space-y-2">
+          <Label htmlFor="letting-rate">Taxa de locação na primeira competência (%)</Label>
+          <Input id="letting-rate" name="letting_rate" type="number" min="0" max="100" step="0.01" defaultValue={contract?.letting_rate ?? 0} required />
+          <label className="flex items-center gap-2 text-sm"><input name="waive_first_admin" type="checkbox" defaultChecked={contract?.waive_first_admin ?? false} />Dispensar administração na primeira competência</label>
+          <p className="text-xs text-muted-foreground">A taxa é descontada do locador e calculada sobre o aluguel da primeira competência, inclusive quando proporcional. Nos meses seguintes vale a administração normal.</p>
+        </div>
+        {field("code", "Código do contrato", "text", { maxLength: 60, required: false, placeholder: "Gerado automaticamente se vazio" })}
         <PartySelect
           companyId={companyId}
           name="property_id"

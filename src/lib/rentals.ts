@@ -17,6 +17,8 @@ export type RentalContract = {
   termination_date: string | null;
   rent: number;
   admin_rate: number;
+  letting_rate?: number;
+  waive_first_admin?: boolean;
   proration: "actual_days" | "full_month";
   due_day: number;
   due_month_offset: number;

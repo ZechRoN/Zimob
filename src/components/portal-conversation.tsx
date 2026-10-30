@@ -61,7 +61,7 @@ export function PortalConversation({
   }, [send.isPending, filesBusy, quotesBusy, onBusyChange]);
   return (
     <section className="space-y-4 rounded-xl border p-4">
-      <h3 className="font-semibold">Conversa com {staff ? "o proprietário" : "a imobiliária"}</h3>
+      <h3 className="font-semibold">Mensagens do atendimento</h3>
       <p className="text-sm text-muted-foreground">
         {staff
           ? "O que você enviar aqui ficará visível no portal dos proprietários liberados para este contrato. Comentários do histórico interno não são compartilhados."
@@ -167,12 +167,12 @@ export function PortalConversation({
         disabled={send.isPending || quotesBusy}
         onBusyChange={setFilesBusy}
       />
-      <PortalQuotes
+      <details className="rounded-lg border p-3"><summary className="cursor-pointer font-medium">Orçamentos e decisões (opcional)</summary><PortalQuotes
         occurrenceId={occurrenceId}
         staff={staff}
         disabled={send.isPending || filesBusy}
         onBusyChange={setQuotesBusy}
-      />
+      /></details>
     </section>
   );
 }

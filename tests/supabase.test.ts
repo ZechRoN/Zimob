@@ -445,6 +445,55 @@ test('Fechamento: conferência, imutabilidade, repetição e revisão após canc
  }finally{await db.close()}
 })
 
+test('Conferência inclui três encargos salvos após a primeira consulta',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.owner)
+ assert.match((await db.query<{code:string}>('SELECT code FROM property WHERE id=$1',[ids.pa])).rows[0].code,/^AP-\d+$/)
+ const landlord=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locador encargos',ARRAY['locador']) RETURNING id",[ids.a])).rows[0].id
+ const tenant=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locatário encargos',ARRAY['locatario']) RETURNING id",[ids.a])).rows[0].id
+ const contract=(await db.query<{id:string}>("INSERT INTO rental_contract(company_id,code,property_id,landlord_id,tenant_id,start_date,end_date,rent,admin_rate,proration,due_day,due_month_offset) VALUES($1,'ENC-TEST',$2,$3,$4,'2026-01-01','2026-12-31',1000,6,'full_month',10,1) RETURNING id",[ids.a,ids.pa,landlord,tenant])).rows[0].id
+ await db.query("UPDATE rental_contract SET status='active' WHERE id=$1",[contract])
+ const input={contract_id:contract,month:'2026-03'}
+ const original=await rpc(db,'zimob_rental_review',input)
+ assert.equal(original.preview.tenant_total,1000)
+ for(const [title,amount] of [['IPTU',100],['Seguro incêndio',30],['Condomínio',200]]){
+ await db.query("INSERT INTO rental_charge(company_id,contract_id,title,amount,debtor,creditor,start_month,end_month,prorate) VALUES($1,$2,$3,$4,'tenant','landlord','2026-03-01','2026-03-01',false)",[ids.a,contract,title,amount])
+ }
+ const updated=await rpc(db,'zimob_rental_review',input)
+ assert.equal(updated.preview.lines.length,5)
+ assert.equal(updated.preview.tenant_total,1330)
+ assert.equal(updated.preview.owner_total,1270)
+ await assert.rejects(rpc(db,'zimob_close_rental',{...input,expected:original}),/mudaram/)
+ const closed=await rpc(db,'zimob_close_rental',{...input,expected:updated})
+ assert.equal(closed.snapshot.preview.tenant_total,1330)
+ const cash=(await db.query<{id:string}>("INSERT INTO rental_cash_entry(company_id,closing_id,kind,amount,paid_on,reference) VALUES($1,$2,'receipt',1330,current_date,'Comprovante teste') RETURNING id",[ids.a,closed.id])).rows[0].id
+ await assert.rejects(db.query("UPDATE rental_cash_entry SET amount=1 WHERE id=$1",[cash]),/permission/)
+ await assert.rejects(db.query("INSERT INTO rental_cash_entry(company_id,closing_id,kind,amount,paid_on,reference,reverses_id) VALUES($1,$2,'receipt',1,current_date,'Estorno inválido',$3)",[ids.a,closed.id,cash]),/corresponder/)
+ await db.query("INSERT INTO rental_cash_entry(company_id,closing_id,kind,amount,paid_on,reference,reverses_id) VALUES($1,$2,'receipt',1330,current_date,'Correção comprovante',$3)",[ids.a,closed.id,cash])
+ await assert.rejects(db.query("INSERT INTO rental_cash_entry(company_id,closing_id,kind,amount,paid_on,reference,reverses_id) VALUES($1,$2,'receipt',1330,current_date,'Repetição estorno',$3)",[ids.a,closed.id,cash]),/unique|duplicate/)
+ assert.equal((await rpc(db,'zimob_rental_review',{...input,month:'2026-04'})).preview.tenant_total,1000)
+ const second=(await db.query<{id:string}>("INSERT INTO rental_contract(company_id,code,property_id,landlord_id,tenant_id,start_date,end_date,rent,admin_rate,proration,due_day,due_month_offset,letting_rate,waive_first_admin) VALUES($1,'FIRST-TEST',$2,$3,$4,'2026-01-16','2026-12-31',1000,6,'full_month',10,1,100,true) RETURNING id",[ids.a,ids.pa,landlord,tenant])).rows[0].id
+ const first=await rpc(db,'zimob_rental_preview',{contract_id:second,month:'2026-01'})
+ assert.equal(first.admin_fee,0)
+ assert.equal(first.owner_total,0)
+ assert.equal(first.agency_total,1000)
+ assert.equal(first.tenant_total,1000)
+ const later=await rpc(db,'zimob_rental_preview',{contract_id:second,month:'2026-02'})
+ assert.equal(later.admin_fee,60)
+ assert.equal(later.owner_total,940)
+ await db.query("UPDATE rental_contract SET proration='actual_days' WHERE id=$1",[second])
+ const partial=await rpc(db,'zimob_rental_preview',{contract_id:second,month:'2026-01'})
+ assert.equal(partial.rent,516.13)
+ assert.equal(partial.admin_fee,0)
+ assert.equal(partial.agency_total,516.13)
+ assert.equal(partial.owner_total,0)
+ await login(db,ids.other)
+ await assert.rejects(rpc(db,'zimob_rental_preview',{contract_id:second,month:'2026-01'}),/encontrado/)
+ assert.equal((await db.query('SELECT * FROM rental_cash_entry')).rows.length,0)
+ await assert.rejects(db.query("INSERT INTO rental_cash_entry(company_id,closing_id,kind,amount,paid_on,reference) VALUES($1,$2,'receipt',1,current_date,'Outra imobiliária')",[ids.a,closed.id]),/policy|permission|encontrado/)
+ }finally{await db.close()}
+})
+
 test('Contas: vínculo privado, histórico imutável e arquivamento',async()=>{
  const db=await fixture();try{
  await login(db,ids.owner)

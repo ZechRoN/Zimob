@@ -22,6 +22,7 @@ export type Database = {
   }
   public: {
     Tables: {
+      rental_cash_entry: { Row: import('@/components/rental-cash').CashEntry; Insert: Omit<import('@/components/rental-cash').CashEntry,'id'|'created_at'|'created_by'>; Update: never; Relationships: [] }
       rental_guarantee: { Row: RentalGuarantee; Insert: never; Update: never; Relationships: [] }
       rental_occurrence_task: { Row: OccurrenceTask; Insert: never; Update: never; Relationships: [] }
       rental_repair_credit: { Row: RepairCredit; Insert: never; Update: never; Relationships: [] }

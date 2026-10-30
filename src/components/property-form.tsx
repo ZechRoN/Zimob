@@ -109,6 +109,24 @@ export function PropertyForm({
       <Input
         id={"property-" + name}
         name={name}
+        onBlur={name === 'zip_code' ? async (event) => {
+          const input=event.currentTarget;
+          const cep=input.value.replace(/\D/g,'');
+          const form=input.form;
+          if(!form || !/^\d{8}$/.test(cep)) return;
+          const names=['street','neighborhood','city','state'];
+          const original=names.map(name=>(form.elements.namedItem(name) as HTMLInputElement)?.value);
+          try {
+            const response=await fetch(`https://viacep.com.br/ws/${cep}/json/`,{signal:AbortSignal.timeout(10000)});
+            if(!response.ok) throw new Error('Consulta indisponível');
+            const data=await response.json();
+            if(data.erro) throw new Error('CEP não encontrado. Preencha o endereço manualmente.');
+            if(!input.isConnected || input.value.replace(/\D/g,'')!==cep)return;
+            const values=[data.logradouro,data.bairro,data.localidade,data.uf];
+            names.forEach((name,index)=>{const field=form.elements.namedItem(name) as HTMLInputElement|null;if(field && field.value===original[index] && typeof values[index]==='string' && values[index])field.value=values[index];});
+            toast.success('Endereço consultado. Confira número e complemento.');
+          } catch(error) {toast.error(error instanceof Error?error.message:'Não foi possível consultar o CEP. Preencha manualmente.');}
+        } : undefined}
         defaultValue={String(value ?? "")}
         type={type}
         required={required}
@@ -398,3 +416,4 @@ export function PropertyForm({
     </form>
   );
 }
+import { toast } from 'sonner';
