@@ -9,7 +9,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { PortalAttachments } from "@/components/portal-attachments";
 import { PortalQuotes } from "@/components/portal-quotes";
 import { PortalServiceUpdate } from "@/components/portal-service-update";
-type Message = { id: string; body: string; sender: "agency" | "landlord"; created_at: string };
+import { occurrenceChanges } from '@/lib/occurrence-changes';
+import type { RentalOccurrence } from '@/lib/rental-occurrences';
+type Message = { id: string; body: string; sender: string; created_at: string; visibility?: 'internal'|'shared'; changes?: {before?: RentalOccurrence;after?:RentalOccurrence} };
 export function PortalConversation({
   occurrenceId,
   staff = false,
@@ -24,13 +26,14 @@ export function PortalConversation({
     [body, setBody] = useState(""),
     [messageId, setMessageId] = useState(() => crypto.randomUUID());
   const [notice, setNotice] = useState("");
+  const [visibility,setVisibility]=useState<'internal'|'shared'>('shared');
   const [filesBusy, setFilesBusy] = useState(false);
   const [quotesBusy, setQuotesBusy] = useState(false);
   const q = useQuery({
-    queryKey: ["portal-conversation", user?.id, occurrenceId, page],
+    queryKey: ["portal-conversation", user?.id, occurrenceId, page, staff],
     staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("zimob_portal_conversation", {
+      const { data, error } = await supabase.rpc(staff ? "zimob_occurrence_timeline" : "zimob_portal_conversation", {
         input: { id: occurrenceId, page },
       });
       if (error) throw error;
@@ -42,6 +45,11 @@ export function PortalConversation({
   });
   const send = useMutation({
     mutationFn: async () => {
+      if(staff && visibility==='internal') {
+        const {error}=await supabase.rpc('zimob_add_occurrence_message',{input:{id:occurrenceId,body:body.trim(),audience:'internal'}});
+        if(error)throw error;
+        return;
+      }
       const { error } = await supabase.rpc("zimob_portal_conversation", {
         input: { id: occurrenceId, action: "send", message_id: messageId, body },
       });
@@ -64,7 +72,7 @@ export function PortalConversation({
       <h3 className="font-semibold">Mensagens do atendimento</h3>
       <p className="text-sm text-muted-foreground">
         {staff
-          ? "O que você enviar aqui ficará visível no portal dos proprietários liberados para este contrato. Comentários do histórico interno não são compartilhados."
+          ? "Escolha quem pode ver antes de enviar: somente equipe ou proprietário no portal. Registros antigos internos continuam privados."
           : "Use esta conversa para combinar o atendimento. Enviar uma mensagem não aprova orçamento nem autoriza desconto no aluguel."}{" "}
         Não há envio automático por email.
       </p>
@@ -82,14 +90,15 @@ export function PortalConversation({
         <p role="alert">{registryError(q.error)}</p>
       ) : (
         <>
-          <p className="text-sm">{q.data.count} mensagem(ns) · mais recentes primeiro</p>
-          {q.data.rows.map((m) => (
+          <p className="text-sm">{q.data.count} registro(s) · ordem cronológica nesta página, mais recentes ao final</p>
+          {[...q.data.rows].reverse().map((m) => (
             <article key={m.id} className="space-y-2 rounded-lg border p-3 text-sm">
               <p className="text-muted-foreground">
-                {m.sender === "agency" ? "Imobiliária" : "Proprietário"} ·{" "}
+                {staff ? m.sender : m.sender === "agency" ? "Imobiliária" : "Proprietário"} · {staff && (m.visibility==='internal'?'Somente equipe · ':'Compartilhado com proprietário · ')}{" "}
                 {new Date(m.created_at).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" })}
               </p>
               <p className="whitespace-pre-wrap break-words">{m.body}</p>
+              {staff && m.changes?.before && m.changes.after && <div className="text-xs text-muted-foreground">{occurrenceChanges(m.changes.before,m.changes.after).map(change=><p key={change.field} className="whitespace-pre-wrap break-words">{change.label}: {change.before} → {change.after}</p>)}</div>}
             </article>
           ))}
           <div className="flex flex-wrap items-center gap-2">
@@ -134,7 +143,8 @@ export function PortalConversation({
           send.mutate();
         }}
       >
-        <Label htmlFor={"portal-message-" + occurrenceId}>Mensagem compartilhada</Label>
+        {staff && <div><Label htmlFor={'message-visibility-'+occurrenceId}>Quem pode ver esta mensagem</Label><select id={'message-visibility-'+occurrenceId} className="w-full rounded border bg-background p-2" value={visibility} disabled={send.isPending} onChange={e=>setVisibility(e.target.value as typeof visibility)}><option value="shared">Compartilhar com proprietário no portal</option><option value="internal">Somente equipe da imobiliária</option></select></div>}
+        <Label htmlFor={"portal-message-" + occurrenceId}>Adicionar mensagem</Label>
         <Textarea
           id={"portal-message-" + occurrenceId}
           required
@@ -158,7 +168,7 @@ export function PortalConversation({
           {send.isPending
             ? "Enviando…"
             : staff
-              ? "Enviar ao portal do proprietário"
+              ? visibility==='internal' ? 'Registrar mensagem interna' : "Enviar ao portal do proprietário"
               : "Enviar à imobiliária"}
         </Button>
       </form>

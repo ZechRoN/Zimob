@@ -999,9 +999,13 @@ test('Portal atendimentos: abertura, conversa explícita, reenvio e isolamento',
  assert.equal((await db.query('SELECT * FROM rental_occurrence_event WHERE occurrence_id=$1',[request.id])).rows.length,1);
  await rpc(db,'zimob_add_occurrence_message',{id:request.id,body:'LEGADO ROTULADO PROPRIETARIO',audience:'landlord'});
  await rpc(db,'zimob_portal_conversation',{...message,message_id:'81000000-0000-0000-0000-000000000002',body:'Recebemos sua solicitação'});
+ const timeline=await rpc(db,'zimob_occurrence_timeline',{id:request.id});
+ assert.ok(timeline.rows.some((r:any)=>r.body==='LEGADO ROTULADO PROPRIETARIO'&&r.visibility==='internal'));
+ assert.ok(timeline.rows.some((r:any)=>r.body==='Recebemos sua solicitação'&&r.visibility==='shared'));
  await login(db,ids.broker);await assert.rejects(rpc(db,'zimob_portal_conversation',{id:request.id}),/permissão/);
  await login(db,ids.other);
  list=await rpc(db,'zimob_portal_conversation',{id:request.id});assert.equal(list.count,3);
+ await assert.rejects(rpc(db,'zimob_occurrence_timeline',{id:request.id}),/permissão/);
  assert.equal(list.rows.filter((r:any)=>r.sender==='agency').length,1);assert.equal(JSON.stringify(list).includes('LEGADO'),false);
  let inbox=await rpc(db,'zimob_portal_inbox',{mode:'owner'});assert.equal(inbox.total_unread,1);assert.equal(inbox.count,1);
  assert.equal(inbox.rows[0].id,request.id);assert.equal(JSON.stringify(inbox).includes('Recebemos sua solicitação'),false);

@@ -820,6 +820,7 @@ export type Database = {
       zimob_portal_read: { Args: { input: Json }; Returns: Json }
       zimob_portal_attachment: { Args: { input: Json }; Returns: Json }
       zimob_portal_conversation: { Args: { input: Json }; Returns: Json }
+      zimob_occurrence_timeline: { Args: { input: Json }; Returns: Json }
       zimob_owner_request: { Args: { input: Json }; Returns: Json }
       zimob_owner_portal: { Args: { input: Json }; Returns: Json }
       zimob_owner_portal_access: { Args: { input: Json }; Returns: Json }

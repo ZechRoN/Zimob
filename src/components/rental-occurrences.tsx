@@ -1,4 +1,3 @@
-import { occurrenceChanges } from "@/lib/occurrence-changes";
 import { PortalConversation } from "@/components/portal-conversation";
 import { useEffect, useState } from "react";
 import { agendaDate, occurrenceReturnLabel } from "@/lib/occurrence-agenda";
@@ -238,125 +237,6 @@ function OccurrenceForm({
   );
 }
 
-function OccurrenceHistory({ row }: { row: RentalOccurrence }) {
-  const qc = useQueryClient();
-  const [page, setPage] = useState(0);
-  const [body, setBody] = useState("");
-  const [audience, setAudience] = useState("internal");
-  const key = ["occurrence-events", row.company_id, row.id];
-  const q = useQuery({
-    queryKey: [...key, page],
-    queryFn: async () => {
-      const { data, error, count } = await supabase
-        .from("rental_occurrence_event")
-        .select("*", { count: "exact" })
-        .eq("company_id", row.company_id)
-        .eq("occurrence_id", row.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(page * 20, page * 20 + 19);
-      if (error) throw error;
-      if(count==null)throw new Error("Não foi possível conferir o total de registros. Tente novamente.");
-      return { rows: data, count };
-    },
-  });
-  const add = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase.rpc("zimob_add_occurrence_message", {
-        input: { id: row.id, body: body.trim(), audience },
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setBody("");
-      setPage(0);
-      qc.invalidateQueries({ queryKey: key });
-      toast.success("Mensagem registrada");
-    },
-    onError: (e) => toast.error(registryError(e)),
-  });
-  return (
-    <section className="space-y-3">
-      <h3 className="font-semibold">Histórico interno do atendimento</h3>
-      <p className="text-sm text-muted-foreground">Os destinatários abaixo são rótulos internos. Para compartilhar uma mensagem no portal, use a área Conversa com o proprietário.</p>
-      <form
-        className="space-y-2 rounded-lg border p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate();
-        }}
-      >
-        <Label htmlFor="occ-message">Adicionar mensagem</Label>
-        <Textarea
-          id="occ-message"
-          required
-          maxLength={5000}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          disabled={add.isPending}
-        />
-        <Label htmlFor="occ-message-audience">Destinatário</Label>
-        <select
-          id="occ-message-audience"
-          className={selectStyle}
-          value={audience}
-          onChange={(e) => setAudience(e.target.value)}
-          disabled={add.isPending}
-        >
-          {Object.entries(AUDIENCE).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <Button disabled={add.isPending || !body.trim()} type="submit">
-          Registrar mensagem
-        </Button>
-      </form>
-      {q.isPending ? (
-        <p>Carregando histórico…</p>
-      ) : q.isError ? (
-        <div role="alert">
-          <p>{registryError(q.error)}</p>
-          <Button variant="outline" onClick={() => q.refetch()}>
-            Tentar novamente
-          </Button>
-        </div>
-      ) : (
-        <>
-          {q.data.rows.map((event) => (
-            <article key={event.id} className="space-y-2 rounded-lg border p-3 text-sm">
-              <p className="text-xs text-muted-foreground">
-                {new Date(event.created_at).toLocaleString("pt-BR",{timeZone:"America/Fortaleza"})} · {AUDIENCE[event.audience]} ·
-                {event.actor_name}
-              </p>
-              <p className="whitespace-pre-wrap break-words">{event.body}</p>
-              {event.changes.before && event.changes.after && (
-                <div className="space-y-1 text-xs text-muted-foreground">
-                  {occurrenceChanges(event.changes.before,event.changes.after).map(change=><p key={change.field} className="whitespace-pre-wrap break-words"><span className="font-medium">{change.label}:</span> {change.before} → {change.after}</p>)}
-                </div>
-              )}
-            </article>
-          ))}
-          <div className="flex items-center gap-2">
-            <Button variant="outline" disabled={!page} onClick={() => setPage(page - 1)}>
-              Anterior
-            </Button>
-            <span>{page + 1}</span>
-            <Button
-              variant="outline"
-              disabled={(page + 1) * 20 >= q.data.count}
-              onClick={() => setPage(page + 1)}
-            >
-              Próxima
-            </Button>
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
-
 export function RentalOccurrences({ contract, initialOccurrence = null }: { contract: RentalContract; initialOccurrence?: RentalOccurrence | null }) {
   const qc = useQueryClient();
   const [page, setPage] = useState(0);
@@ -571,7 +451,6 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
               </Button>
               <PortalConversation key={"portal-"+view.id} occurrenceId={view.id} staff onBusyChange={setPortalBusy} />
               <details className="rounded-lg border p-3"><summary className="cursor-pointer font-medium">Histórico interno, tarefas e créditos</summary>
-              <OccurrenceHistory key={view.id} row={view} />
               <OccurrenceChecklist key={"checklist-" + view.id} row={view} disabled={documentsBusy || creditBusy} onBusyChange={setChecklistBusy} />
               <h3 className="font-semibold">Fotos e comprovantes privados</h3>
               <PrivateDocuments companyId={view.company_id} subject={{ occurrence_id: view.id }} disabled={creditBusy || checklistBusy} onBusyChange={setDocumentsBusy} />
