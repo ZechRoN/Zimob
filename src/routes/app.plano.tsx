@@ -38,6 +38,7 @@ function Page() {
             <div className="text-3xl font-bold capitalize">{planoAtual}</div>
             <Badge variant="outline" className="mt-2 capitalize">{c?.status ?? "trial"}</Badge>
             {c?.trial_ate && c.status === "trial" && <div className="text-xs text-muted-foreground mt-2">Trial termina em {dateBR(c.trial_ate)}</div>}
+            {c?.subscription_ends_on && c.status !== "trial" && <div className="text-xs text-muted-foreground mt-2">Assinatura válida até {dateBR(c.subscription_ends_on)}</div>}
           </div>
           <div className="text-right">
             <div className="text-4xl font-bold text-brand">{brl(valor)}</div>

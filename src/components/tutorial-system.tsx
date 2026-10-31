@@ -90,7 +90,7 @@ function TutorialSession({ userId, path }: { userId: string; path: string }) {
     setActive(null);
   }, [path]);
   useEffect(() => {
-    if (progress.isPending || progress.isError || active || modal) return;
+    if (progress.isPending || progress.isError || active || modal || document.querySelector('[data-subscription-notice][data-state="open"]')) return;
     const status = (id: string) => progress.data?.find((p) => p.tutorial_id === id)?.status;
     const guide =
       shouldAutoStart(status(welcome.id)) && !seen.current.has(welcome.id) ? welcome : route;
@@ -102,6 +102,7 @@ function TutorialSession({ userId, path }: { userId: string; path: string }) {
         document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]'),
       ).filter((el) => !el.hasAttribute("data-tutorial") && el.getClientRects().length);
       const current = dialogs.at(-1) ?? null;
+      if (current?.hasAttribute('data-subscription-notice') && activeRef.current) setActive(null);
       setModal((old) => (old === current ? old : current));
       if (activeRef.current?.modal && !activeRef.current.modal.isConnected) setActive(null);
     };
@@ -174,7 +175,7 @@ function TutorialSession({ userId, path }: { userId: string; path: string }) {
   );
   return (
     <>
-      {!active && createPortal(help, modal ?? document.body)}
+      {!active && !modal?.hasAttribute('data-subscription-notice') && createPortal(help, modal ?? document.body)}
       {saveError &&
         !active &&
         createPortal(

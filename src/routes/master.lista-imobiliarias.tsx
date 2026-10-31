@@ -1,4 +1,5 @@
 import { DeleteCompanyDialog } from '@/components/delete-company-dialog';
+import { SubscriptionValidityForm } from '@/components/subscription-validity-form';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -146,6 +147,7 @@ function Page() {
             <Field label="Telefone">{detail.telefone ?? "—"}</Field>
             <Field label="Email">{detail.email ?? "—"}</Field>
             <Field label="Avaliação até">{detail.trial_ate ? dateBR(detail.trial_ate) : "—"}</Field>
+            <SubscriptionValidityForm key={`${detail.id}:${detail.status}`} company={detail} onSaved={value=>setDetail({...detail,[detail.status==='trial'?'trial_ate':'subscription_ends_on']:value})} />
             <Field label="Criada em">{dateBR(detail.created_at)}</Field>
             {detail.slug && <Field label="Vitrine pública"><a href={`/imoveis/${detail.slug}`} target="_blank" rel="noreferrer" className="text-primary underline break-all">/imoveis/{detail.slug}</a></Field>}
             <div className="pt-2 border-t">

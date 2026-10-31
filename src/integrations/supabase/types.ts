@@ -201,6 +201,7 @@ export type Database = {
           status: Database["public"]["Enums"]["company_status_enum"]
           telefone: string | null
           trial_ate: string | null
+          subscription_ends_on: string | null
           updated_at: string
         }
         Insert: {
@@ -222,6 +223,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["company_status_enum"]
           telefone?: string | null
           trial_ate?: string | null
+          subscription_ends_on?: string | null
           updated_at?: string
         }
         Update: {
@@ -243,6 +245,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["company_status_enum"]
           telefone?: string | null
           trial_ate?: string | null
+          subscription_ends_on?: string | null
           updated_at?: string
         }
         Relationships: []

@@ -9,6 +9,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Search } from "lucide-react";
 import { PortalInbox } from "@/components/portal-inbox";
+import { SubscriptionNoticeModal } from "@/components/subscription-notice";
 
 export const Route = createFileRoute("/app")({
   component: AppLayout,
@@ -16,9 +17,9 @@ export const Route = createFileRoute("/app")({
 
 function AppLayout() {
   return (
-    <TenantGuard>
+    <><SubscriptionNoticeModal /><TenantGuard>
       <Inner />
-    </TenantGuard>
+    </TenantGuard></>
   );
 }
 
@@ -37,7 +38,7 @@ function Inner() {
       <div className="min-h-screen flex w-full bg-app-bg text-app-text">
         <SidebarTenant />
         <div className="flex-1 flex flex-col min-w-0">
-          <TrialBanner trialDaysLeft={data?.trialDaysLeft ?? null} isSuspended={!!data?.isSuspended} />
+          <TrialBanner company={data?.company} isSuspended={!!data?.isSuspended} />
           <header className="h-16 flex items-center gap-4 border-b border-app-border bg-app-bg/90 px-5 sticky top-0 z-10 backdrop-blur-md">
             <SidebarTrigger className="text-app-text-muted hover:text-primary" />
             <div className="min-w-0">

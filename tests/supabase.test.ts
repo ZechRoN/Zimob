@@ -59,6 +59,19 @@ async function rpc(db:PGlite,name:string,args:object) {
  return (await db.query<{result:any}>(`SELECT public.${name}($1::jsonb) AS result`,[JSON.stringify(args)])).rows[0].result
 }
 
+test('Validade de assinatura: somente o master altera e o bootstrap retorna a data',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.master)
+ await db.query("UPDATE company SET subscription_ends_on='2026-11-07' WHERE id=$1",[ids.a])
+ await login(db,ids.owner)
+ const bootstrap=await rpc(db,'zimob_bootstrap',{})
+ assert.equal(bootstrap.company.subscription_ends_on,'2026-11-07')
+ await assert.rejects(db.query("UPDATE company SET subscription_ends_on='2030-01-01' WHERE id=$1",[ids.a]),/administrativos/)
+ await login(db,ids.other)
+ assert.equal((await db.query('SELECT subscription_ends_on FROM company WHERE id=$1',[ids.a])).rows.length,0)
+ }finally{await db.close()}
+})
+
 test('Tutoriais: progresso próprio persiste e não pode ser lido ou alterado por outra conta',async()=>{
  const db=await fixture();try{
  await login(db,ids.owner);
