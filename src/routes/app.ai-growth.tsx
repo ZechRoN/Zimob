@@ -7,6 +7,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { UserX, CalendarCheck, FileWarning, HomeIcon, MessageCircle, ClipboardCheck, BellRing, Tag } from "lucide-react";
 import {useQuery} from "@tanstack/react-query";import{supabase}from"@/integrations/supabase/client";import{useCurrentUser}from"@/hooks/use-current-user";import{useNavigate}from"@tanstack/react-router";
 import { toast } from "sonner";
+import { ContextHelp } from '@/components/context-help';
 
 export const Route = createFileRoute("/app/ai-growth")({ component: Page });
 
@@ -45,13 +46,13 @@ function Page() {
       <PageHeader
         title="AI Growth Engine"
         description="Sugestões por regras com base nos seus registros; não envia mensagens automaticamente."
-        actions={<Badge className="bg-yellow-400 text-black">Regras</Badge>}
+        actions={<Badge data-tour="growth-rules" className="bg-yellow-400 text-black">Regras</Badge>}
       />
 
       {q.isLoading&&<p>Carregando seus registros...</p>}{q.error&&<p role="alert">{q.error.message}</p>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {cards.map((c) => (
-          <Card key={c.id}>
+          <Card key={c.id} data-tour={'growth-'+c.id}>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-md flex items-center justify-center" style={{ background: c.bg, color: c.color }}>
@@ -59,7 +60,7 @@ function Page() {
                 </div>
                 <div>
                   <div className="text-2xl font-bold">{c.items.length}</div>
-                  <div className="text-xs text-muted-foreground">{c.title}</div>
+                  <div className="text-xs text-muted-foreground">{c.title}<ContextHelp text={c.desc+'. Abra a listagem correspondente abaixo para consultar os registros.'} label={'Ajuda: '+c.title}/></div>
                 </div>
               </div>
             </CardContent>
@@ -71,7 +72,7 @@ function Page() {
         {cards.map((c) => (
           <Card key={c.id}>
             <AccordionItem value={c.id} className="border-0">
-              <AccordionTrigger className="px-4 py-3 hover:no-underline">
+              <AccordionTrigger data-tour={c.id==='forgotten'?'growth-lists':undefined} className="px-4 py-3 hover:no-underline">
                 <div className="flex items-center gap-3 text-left">
                   <div className="h-9 w-9 rounded-md flex items-center justify-center" style={{ background: c.bg, color: c.color }}>
                     <c.icon className="h-4 w-4" />

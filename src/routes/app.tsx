@@ -44,15 +44,15 @@ function Inner() {
               <div className="text-[10px] uppercase tracking-[0.16em] text-app-text-soft">Workspace</div>
               <div className="font-semibold tracking-tight text-app-text truncate">{data?.company?.name ?? "Zimob"}</div>
             </div>
-            <div className="hidden md:block flex-1 max-w-md mx-6">
+            <div data-tour="quick-search" className="hidden md:block flex-1 max-w-md mx-6">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-soft" />
                 <input className="h-9 w-full rounded-lg border border-app-border bg-app-card pl-9 pr-3 text-sm text-app-text placeholder:text-app-text-soft focus:outline-none focus:ring-2 focus:ring-blue-500/15" placeholder="Buscar imóveis..." onKeyDown={e=>{if(e.key==="Enter")navigate({to:"/app/imoveis"})}} />
               </div>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              {data?.company?.id && <PortalInbox key={data.company.id} companyId={data.company.id} allowed={!!data.isSuperAdmin || ['owner','admin','financeiro'].includes(data.companyUser?.role ?? '')} preferences={!!data.isSuperAdmin || ['owner','admin'].includes(data.companyUser?.role ?? '')} />}
-              <ThemeToggle />
+              {data?.company?.id && <div data-tour="notifications"><PortalInbox key={data.company.id} companyId={data.company.id} allowed={!!data.isSuperAdmin || ['owner','admin','financeiro'].includes(data.companyUser?.role ?? '')} preferences={!!data.isSuperAdmin || ['owner','admin'].includes(data.companyUser?.role ?? '')} /></div>}
+              <div data-tour="theme"><ThemeToggle /></div>
             </div>
           </header>
           <main className="flex-1 p-6 bg-app-bg min-h-0"><Outlet /></main>

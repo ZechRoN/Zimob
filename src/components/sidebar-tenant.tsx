@@ -53,7 +53,7 @@ export function SidebarTenant() {
       <SidebarHeader className="border-b border-app-border bg-sidebar">
         <div className="px-2 py-2.5 group-data-[collapsible=icon]:px-0"><ZimobBrand className="h-10 group-data-[collapsible=icon]:hidden" /><ZimobBrand compact className="hidden h-8 w-6 group-data-[collapsible=icon]:block" /><span className="mt-2 block text-[10px] uppercase tracking-[0.16em] text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">Gestão imobiliária</span></div>
       </SidebarHeader>
-      <SidebarContent className="bg-sidebar px-2 py-3">
+      <SidebarContent data-tour="sidebar" className="bg-sidebar px-2 py-3">
         {GROUPS.map((g) => (
           <SidebarGroup key={g.label}>
             <SidebarGroupLabel className="text-[10px] uppercase tracking-[0.16em] text-sidebar-foreground/55">{g.label}</SidebarGroupLabel>

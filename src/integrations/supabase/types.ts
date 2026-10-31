@@ -22,6 +22,7 @@ export type Database = {
   }
   public: {
     Tables: {
+      user_tutorial_progress: { Row: {user_id:string;tutorial_id:string;status:string;step:number;updated_at:string}; Insert: {user_id?:string;tutorial_id:string;status:string;step?:number}; Update: {status?:string;step?:number}; Relationships: [] }
       rental_cash_entry: { Row: import('@/components/rental-cash').CashEntry; Insert: Omit<import('@/components/rental-cash').CashEntry,'id'|'created_at'|'created_by'>; Update: never; Relationships: [] }
       rental_guarantee: { Row: RentalGuarantee; Insert: never; Update: never; Relationships: [] }
       rental_occurrence_task: { Row: OccurrenceTask; Insert: never; Update: never; Relationships: [] }

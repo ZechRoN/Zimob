@@ -59,6 +59,23 @@ async function rpc(db:PGlite,name:string,args:object) {
  return (await db.query<{result:any}>(`SELECT public.${name}($1::jsonb) AS result`,[JSON.stringify(args)])).rows[0].result
 }
 
+test('Tutoriais: progresso próprio persiste e não pode ser lido ou alterado por outra conta',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.owner);
+ await db.query("INSERT INTO user_tutorial_progress(tutorial_id,status,step) VALUES('/app/ai-growth','in_progress',2)");
+ await db.query("UPDATE user_tutorial_progress SET status='completed',step=7 WHERE tutorial_id='/app/ai-growth'");
+ await login(db,ids.other);
+ assert.equal((await db.query('SELECT * FROM user_tutorial_progress')).rows.length,0);
+ await assert.rejects(db.query("INSERT INTO user_tutorial_progress(user_id,tutorial_id,status) VALUES($1,'welcome:v1','ignored')",[ids.owner]),/policy/);
+ await login(db,ids.owner);
+ const saved=(await db.query<{status:string;step:number}>('SELECT * FROM user_tutorial_progress')).rows[0];
+ assert.equal(saved.status,'completed');assert.equal(saved.step,7);
+ await assert.rejects(db.query("UPDATE user_tutorial_progress SET user_id=$1",[ids.other]),/policy/);
+ await login(db,ids.owner,'anon');
+ await assert.rejects(db.query('SELECT * FROM user_tutorial_progress'),/permission/);
+ }finally{await db.close()}
+});
+
 test('Novos cadastros removem privilégios destrutivos herdados do Supabase',async()=>{
  const db=await fixture();try{
  for(const table of ['person','property_internal','registry_audit','person_bank_account','rental_document','rental_contract','rental_charge','rental_charge_exception','rental_closing','rental_guarantee']) {
