@@ -174,19 +174,19 @@ const growth: TutorialStep[] = [
 ];
 export function tutorialFor(path: string): TutorialGuide | null {
   if (path === "/app/ai-growth") return { id: path, steps: growth };
-  if (path === "/proprietario")
+  if (path === "/proprietario" || path === '/locatario')
     return {
       id: path,
       steps: [
         {
-          title: "Portal do proprietário",
+          title: path==='/locatario'?'Portal do locatário':"Portal do proprietário",
           body: "Consulte apenas os contratos liberados para sua conta. Abra os atendimentos para conversar com a imobiliária.",
           target: "h1",
         },
         {
-          title: "Atendimentos e documentos",
-          body: "As mensagens e anexos compartilhados aparecem no atendimento. Uma mensagem não aprova orçamento nem autoriza desconto.",
-          target: "main button",
+          title: "Contratos, atendimentos e demonstrativos",
+          body: "Use estas abas para consultar seus vínculos, abrir atendimentos e acompanhar mensagens e anexos compartilhados. Os demonstrativos dependem de liberação financeira pela imobiliária. Uma mensagem não aprova orçamento nem autoriza desconto.",
+          target: '[data-tour="portal-navigation"]',
         },
         { title: "Tudo pronto!", body: "Use Ajuda para rever este guia quando precisar." },
       ],

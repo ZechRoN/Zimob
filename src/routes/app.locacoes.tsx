@@ -8,6 +8,8 @@ import { type RentalContract, type RentalTerms, RENTAL_STATUS, rentalError } fro
 import { registryError } from "@/lib/people-property";
 import { rentalMoney as brl } from "@/lib/rentals";
 import { RentalContractForm } from "@/components/rental-contract-form";
+import { RentalRevisions } from "@/components/rental-revisions";
+import { RegistryImport } from "@/components/registry-import";
 import { RentalCharges } from "@/components/rental-charges";
 import { PrivateDocuments } from "@/components/private-documents";
 import { RentalPreview } from "@/components/rental-preview";
@@ -152,7 +154,7 @@ function Rentals() {
       <PageHeader
         title="Locações"
         description="Contratos, encargos e prévia mensal antes de cobrar."
-        actions={<Button onClick={() => setForm({})}>Novo contrato</Button>}
+        actions={<div className="flex flex-wrap gap-2">{cid&&(cu?.isSuperAdmin||['owner','admin'].includes(cu?.companyUser?.role))&&<RegistryImport companyId={cid}/>}<Button onClick={() => setForm({})}>Novo contrato</Button></div>}
       />
       <div className="flex flex-wrap gap-2" aria-label="Visões de locações">
         <Button variant={section === "pending" ? "default" : "outline"} aria-pressed={section === "pending"} onClick={() => setSection("pending")}>Fechamentos pendentes</Button>
@@ -214,7 +216,7 @@ function Rentals() {
                   {row.code} <Badge variant="secondary">{RENTAL_STATUS[row.status]}</Badge>
                 </h2>
                 <p className="text-sm">
-                  Aluguel {brl(row.rent)} · Administração {row.admin_rate}%
+                  Aluguel de origem {brl(row.rent)} · Administração de origem {row.admin_rate}%
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {row.start_date.split("-").reverse().join("/")} a{" "}
@@ -286,7 +288,7 @@ function Rentals() {
                 {detail.proration === "actual_days"
                   ? "Aluguel por dias reais"
                   : "Aluguel integral por mês"}{" "}
-                · Vencimento dia {detail.due_day}{" "}
+                · Vencimento de origem: dia {detail.due_day}{" "}
                 {detail.due_month_offset ? "do mês seguinte" : "da competência"}.
               </p>
               {detail.notes && <p className="whitespace-pre-wrap text-sm">{detail.notes}</p>}
@@ -315,6 +317,7 @@ function Rentals() {
                 )}
               </div>
               <RentalParticipants contract={detail} />
+              <RentalRevisions key={'revisions-'+detail.id} contract={detail} onSaved={saved=>{setDetail(saved);refresh()}} />
               <RentalGuarantees key={"guarantees-" + detail.id} contract={detail} />
               <RentalOccurrences key={"occurrences-" + detail.id} contract={detail} initialOccurrence={initialOccurrence} />
               <RentalPreview key={"preview-" + detail.id} contract={detail} />
@@ -338,7 +341,7 @@ function Rentals() {
             <DialogDescription>
               {transition?.code}.{" "}
               {transition?.status === "draft"
-                ? "A ativação congela os termos. Confira o cadastro e a prévia. Ainda não há aditivos nesta etapa."
+                ? "A ativação preserva os termos de origem. Alterações posteriores usam reajustes, aditivos ou renovação com histórico por competência. Confira o cadastro e a prévia."
                 : "A data informada será o último dia incluído no cálculo. Esta operação não apaga o histórico e não pode ser desfeita nesta etapa."}
             </DialogDescription>
           </DialogHeader>

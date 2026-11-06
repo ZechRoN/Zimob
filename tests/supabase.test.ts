@@ -59,6 +59,188 @@ async function rpc(db:PGlite,name:string,args:object) {
  return (await db.query<{result:any}>(`SELECT public.${name}($1::jsonb) AS result`,[JSON.stringify(args)])).rows[0].result
 }
 
+test('Revisões contratuais preservam competências, fechamentos e histórico sem duplicar pedidos',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.owner)
+ const landlord=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locador revisão',ARRAY['locador']) RETURNING id",[ids.a])).rows[0].id
+ const tenant=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locatário revisão',ARRAY['locatario']) RETURNING id",[ids.a])).rows[0].id
+ const contract=(await db.query<{id:string}>("INSERT INTO rental_contract(company_id,code,property_id,landlord_id,tenant_id,start_date,end_date,rent,admin_rate,proration,due_day,due_month_offset) VALUES($1,'CT-REV',$2,$3,$4,'2026-01-01','2026-12-31',1000,6,'actual_days',10,1) RETURNING id",[ids.a,ids.pa,landlord,tenant])).rows[0].id
+ await db.query("UPDATE rental_contract SET status='active' WHERE id=$1",[contract])
+ const preview=(month:string)=>rpc(db,'zimob_rental_preview',{contract_id:contract,month})
+ const request={contract_id:contract,request_id:'30000000-0000-0000-0000-000000000001',expected_revision:0,kind:'adjustment',effective_month:'2026-07',rent:1100,admin_rate:6,due_day:10,due_month_offset:1,reason:'Reajuste acordado de dez por cento'}
+ const revision=await rpc(db,'zimob_amend_rental',request)
+ assert.equal(revision.revision,1)
+ assert.equal((await rpc(db,'zimob_amend_rental',request)).id,revision.id)
+ await assert.rejects(rpc(db,'zimob_amend_rental',{...request,rent:1200}),/reutilizado/)
+ assert.equal((await preview('2026-06')).rent,1000)
+ assert.equal((await preview('2026-07')).rent,1100)
+ assert.equal((await preview('2026-07')).admin_fee,66)
+ const review=await rpc(db,'zimob_rental_review',{contract_id:contract,month:'2026-07'})
+ assert.equal(review.contract.rent,1100)
+ await rpc(db,'zimob_close_rental',{contract_id:contract,month:'2026-07',expected:review})
+ const next={...request,request_id:crypto.randomUUID(),expected_revision:1,rent:1200}
+ await assert.rejects(rpc(db,'zimob_amend_rental',next),/fechamento aprovado/)
+ await assert.rejects(rpc(db,'zimob_amend_rental',{...next,effective_month:'2026-08',expected_revision:0}),/mudaram/)
+ await rpc(db,'zimob_amend_rental',{...next,effective_month:'2026-08',kind:'amendment',admin_rate:8,due_day:20})
+ assert.equal((await preview('2026-08')).admin_fee,96)
+ assert.equal((await preview('2026-08')).due_date,'2026-09-20')
+ const pending=await rpc(db,'zimob_pending_rental_closings',{company_id:ids.a,month:'2026-08'})
+ assert.equal(pending.rows[0].rent,1200)
+ await assert.rejects(db.query('UPDATE rental_contract_revision SET reason=$1 WHERE id=$2',['Alterar história',revision.id]),/permission/)
+ await login(db,ids.other)
+ assert.equal((await db.query('SELECT * FROM rental_contract_revision')).rows.length,0)
+ await assert.rejects(rpc(db,'zimob_amend_rental',{...next,expected_revision:2,effective_month:'2026-09'}),/permissão/)
+ await login(db,ids.broker)
+ await assert.rejects(rpc(db,'zimob_amend_rental',{...next,expected_revision:2,effective_month:'2026-09'}),/permissão/)
+ await login(db,ids.owner)
+ const renewal=await rpc(db,'zimob_amend_rental',{...next,request_id:crypto.randomUUID(),expected_revision:2,kind:'renewal',effective_month:'2027-01',new_end_date:'2027-12-31'})
+ assert.equal(renewal.revision,3)
+ assert.equal((await preview('2027-01')).rent,1200)
+ assert.equal((await preview('2026-07')).rent,1100)
+ await assert.rejects(db.query("UPDATE rental_contract SET end_date='2028-12-31' WHERE id=$1",[contract]),/imutáveis/)
+ const future=(await db.query<{id:string}>("INSERT INTO rental_contract(company_id,code,property_id,landlord_id,tenant_id,start_date,end_date,rent,admin_rate,proration,due_day,due_month_offset) VALUES($1,'CT-FUT',$2,$3,$4,'2028-01-01','2028-12-31',1000,6,'full_month',10,1) RETURNING id",[ids.a,ids.pa,landlord,tenant])).rows[0].id
+ await db.query("UPDATE rental_contract SET status='active' WHERE id=$1",[future])
+ await assert.rejects(rpc(db,'zimob_amend_rental',{...next,request_id:crypto.randomUUID(),expected_revision:3,kind:'renewal',effective_month:'2028-01',new_end_date:'2028-12-31'}),/sobreposto/)
+ assert.equal((await db.query<{n:number}>('SELECT count(*)::int n FROM rental_contract_revision WHERE contract_id=$1',[contract])).rows[0].n,3)
+ assert.equal((await db.query<{end_date:string}>('SELECT end_date::text FROM rental_contract WHERE id=$1',[contract])).rows[0].end_date,'2027-12-31')
+ await assert.rejects(rpc(db,'zimob_amend_rental',{...next,request_id:crypto.randomUUID(),expected_revision:3,effective_month:'2026-01'}),/anteceder/)
+ await assert.rejects(rpc(db,'zimob_amend_rental',{...next,request_id:crypto.randomUUID(),expected_revision:3,effective_month:'2027-02',kind:'adjustment',admin_rate:9}),/apenas o aluguel/)
+ const correction=await rpc(db,'zimob_amend_rental',{...next,request_id:crypto.randomUUID(),expected_revision:3,kind:'amendment',effective_month:'2027-01',rent:1250,admin_rate:8,due_day:20})
+ assert.equal(correction.previous_terms.rent,1200)
+ assert.equal((await preview('2027-01')).rent,1250)
+ assert.equal((await preview('2026-08')).rent,1200)
+ }finally{await db.close()}
+})
+
+test('Renovação no meio do mês preserva fechamento até cancelamento explícito',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.owner)
+ const landlord=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locador parcial',ARRAY['locador']) RETURNING id",[ids.a])).rows[0].id
+ const tenant=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locatário parcial',ARRAY['locatario']) RETURNING id",[ids.a])).rows[0].id
+ const id=(await db.query<{id:string}>("INSERT INTO rental_contract(company_id,code,property_id,landlord_id,tenant_id,start_date,end_date,rent,admin_rate,proration,due_day,due_month_offset) VALUES($1,'CT-PARCIAL',$2,$3,$4,'2026-01-01','2026-11-15',3000,6,'actual_days',10,1) RETURNING id",[ids.a,ids.pa,landlord,tenant])).rows[0].id
+ await db.query("UPDATE rental_contract SET status='active' WHERE id=$1",[id])
+ const expected=await rpc(db,'zimob_rental_review',{contract_id:id,month:'2026-11'})
+ assert.equal(expected.preview.rent,1500)
+ const closing=await rpc(db,'zimob_close_rental',{contract_id:id,month:'2026-11',expected})
+ const request={contract_id:id,request_id:crypto.randomUUID(),expected_revision:0,kind:'renewal',effective_month:'2026-12',new_end_date:'2027-12-31',rent:3000,admin_rate:6,due_day:10,due_month_offset:1,reason:'Prorrogação conferida das partes'}
+ await assert.rejects(rpc(db,'zimob_amend_rental',request),/fechamento aprovado/)
+ await rpc(db,'zimob_cancel_rental_closing',{id:closing.id,reason:'Revisar prorrogação do período parcial'})
+ await rpc(db,'zimob_amend_rental',request)
+ assert.equal((await rpc(db,'zimob_rental_preview',{contract_id:id,month:'2026-11'})).rent,3000)
+ assert.equal((await db.query<{snapshot:any}>('SELECT snapshot FROM rental_closing WHERE id=$1',[closing.id])).rows[0].snapshot.preview.rent,1500)
+ }finally{await db.close()}
+})
+
+test('Importação assistida valida sem gravar, confirma atomicamente e reconhece repetição',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.owner)
+ const rows=[{legacy_id:'L1',data:{kind:'pf',name:'Locador importado',document:'12345678901',roles:['locador','proprietario']}},{legacy_id:'T1',data:{kind:'pf',name:'Locatário importado',document:'23456789012',roles:['locatario']}}]
+ const preview=await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:crypto.randomUUID(),rows})
+ assert.equal(preview.report.ready,true)
+ assert.equal((await db.query('SELECT * FROM person')).rows.length,0)
+ const commit=await rpc(db,'zimob_registry_import',{action:'commit',batch_id:preview.id})
+ assert.equal(commit.status,'committed')
+ assert.equal((await db.query('SELECT * FROM person')).rows.length,2)
+ assert.deepEqual(await rpc(db,'zimob_registry_import',{action:'commit',batch_id:preview.id}),commit)
+ const repeat=await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:crypto.randomUUID(),rows})
+ assert.equal(repeat.report.skipped,2)
+ const bad=await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:crypto.randomUUID(),rows:[{legacy_id:'NEW',data:{kind:'pf',name:'Pessoa válida',roles:['fiador']}},{legacy_id:'BAD',data:{kind:'pf',name:'X',roles:['fiador']}}]})
+ assert.equal(bad.report.ready,false)
+ assert.equal((await rpc(db,'zimob_registry_import',{action:'commit',batch_id:bad.id})).status,'preview')
+ assert.equal((await db.query('SELECT * FROM person')).rows.length,2)
+ const property=await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'properties',source:'piloto',request_id:crypto.randomUUID(),rows:[{legacy_id:'P1',data:{code:'IMP-001',owner_document:'12345678901',property:{title:'Casa importada',price:1000,type:'casa',transaction:'aluguel',status:'disponivel',address:{street:'Rua de teste',number:'10'}}}}]})
+ assert.equal(property.report.ready,true)
+ await rpc(db,'zimob_registry_import',{action:'commit',batch_id:property.id})
+ const importedProperty=(await db.query<{id:string;status:string;address:any}>("SELECT id,status,address FROM property WHERE company_id=$1 AND code='IMP-001'",[ids.a])).rows[0]
+ assert.equal(importedProperty.status,'inativo')
+ assert.equal(importedProperty.address.number,'10')
+ const contracts=await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'contracts',source:'piloto',request_id:crypto.randomUUID(),rows:[{legacy_id:'C1',data:{code:'CT-IMP',property_code:'IMP-001',landlord_document:'12345678901',tenant_document:'23456789012',start_date:'2026-01-01',end_date:'2027-12-31',rent:1000,admin_rate:6,proration:'full_month',due_day:10,due_month_offset:1,status:'active'}}]})
+ assert.equal(contracts.report.ready,true)
+ await rpc(db,'zimob_registry_import',{action:'commit',batch_id:contracts.id})
+ assert.equal((await db.query<{status:string}>("SELECT status FROM rental_contract WHERE code='CT-IMP'")).rows[0].status,'draft')
+ const raceRows=[{legacy_id:'R1',data:{kind:'pf',name:'Registro não persistido',roles:['fiador']}},{legacy_id:'R2',data:{kind:'pf',name:'Documento concorrente',document:'34567890123',roles:['fiador']}}]
+ const race=await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:crypto.randomUUID(),rows:raceRows})
+ await db.query("INSERT INTO person(company_id,kind,name,document,roles) VALUES($1,'pf','Cadastro feito depois da prévia','34567890123',ARRAY['fiador'])",[ids.a])
+ assert.equal((await rpc(db,'zimob_registry_import',{action:'commit',batch_id:race.id})).report.ready,false)
+ assert.equal((await db.query("SELECT * FROM person WHERE name='Registro não persistido'")).rows.length,0)
+ const changed=await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:crypto.randomUUID(),rows:[{...rows[0],data:{...rows[0].data,name:'Nome diferente'}}]})
+ assert.equal(changed.report.ready,false)
+ const duplicateId=crypto.randomUUID()
+ await rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:duplicateId,rows})
+ await assert.rejects(rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:duplicateId,rows:raceRows}),/reutilizado/)
+ await assert.rejects(rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:crypto.randomUUID(),rows:Array(101).fill(rows[0])}),/100 registros/)
+ await login(db,ids.other)
+ await assert.rejects(rpc(db,'zimob_registry_import',{action:'commit',batch_id:preview.id}),/permissão/)
+ assert.equal((await db.query('SELECT * FROM registry_import_batch')).rows.length,0)
+ await login(db,ids.broker)
+ await assert.rejects(rpc(db,'zimob_registry_import',{action:'preview',company_id:ids.a,entity:'people',source:'piloto',request_id:crypto.randomUUID(),rows}),/permissão/)
+ }finally{await db.close()}
+})
+
+test('Portal do locatário: liberação explícita, conversa privada e extratos isolados por participante',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.owner)
+ const landlord=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,email,roles) VALUES($1,'pf','Locador portal','broker@example.com',ARRAY['locador']) RETURNING id",[ids.a])).rows[0].id
+ const tenant=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,email,roles) VALUES($1,'pf','Locatário portal','other@example.com',ARRAY['locatario']) RETURNING id",[ids.a])).rows[0].id
+ const contract=(await db.query<{id:string}>("INSERT INTO rental_contract(company_id,code,property_id,landlord_id,tenant_id,start_date,end_date,rent,admin_rate,proration,due_day,due_month_offset) VALUES($1,'CT-LOCATARIO',$2,$3,$4,'2026-01-01','2026-12-31',1000,6,'full_month',10,1) RETURNING id",[ids.a,ids.pa,landlord,tenant])).rows[0].id
+ await db.query("UPDATE rental_contract SET status='active' WHERE id=$1",[contract])
+ const internal=await rpc(db,'zimob_save_occurrence',{contract_id:contract,title:'Assunto privado com proprietário',description:'PRIVADO',category:'other',priority:'normal',responsible:'Equipe',requester:'landlord'})
+ const expected=await rpc(db,'zimob_rental_review',{contract_id:contract,month:'2026-01'})
+ const closing=await rpc(db,'zimob_close_rental',{contract_id:contract,month:'2026-01',expected})
+ // Legacy snapshots can contain private credit metadata. Seed that shape as the fixture owner.
+ await db.exec('RESET ROLE; ALTER TABLE rental_closing DISABLE TRIGGER guard_rental_closing')
+ await db.query("UPDATE rental_closing SET snapshot=jsonb_set(snapshot,'{preview,lines}',(snapshot->'preview'->'lines')||$1::jsonb) WHERE id=$2",[JSON.stringify([{title:'Crédito de reparo',amount:0,debtor:'landlord',creditor:'tenant',basis:'JUSTIFICATIVA INTERNA',document_id:'documento-privado',occurrence_id:internal.id,credit_id:'credito-interno'}]),closing.id])
+ await db.exec('ALTER TABLE rental_closing ENABLE TRIGGER guard_rental_closing')
+ await login(db,ids.owner)
+ await db.query("INSERT INTO rental_cash_entry(company_id,closing_id,kind,amount,paid_on,reference) VALUES($1,$2,'receipt',100,'2026-01-10','Recebimento manual'),($1,$2,'transfer',50,'2026-01-10','Repasse privado')",[ids.a,closing.id])
+ await login(db,ids.other)
+ assert.equal((await rpc(db,'zimob_tenant_portal',{kind:'contracts'})).count,0)
+ await login(db,ids.owner)
+ await rpc(db,'zimob_tenant_portal_access',{action:'grant',person_id:tenant,email:'other@example.com'})
+ await login(db,ids.other)
+ assert.equal((await rpc(db,'zimob_portal_statements',{mode:'tenant'})).count,0)
+ await login(db,ids.owner)
+ await rpc(db,'zimob_tenant_portal_access',{action:'grant',person_id:tenant,email:'other@example.com',statements_enabled:true})
+ await rpc(db,'zimob_owner_portal_access',{action:'grant',person_id:landlord,email:'broker@example.com',statements_enabled:true})
+ await login(db,ids.other)
+ const contracts=await rpc(db,'zimob_tenant_portal',{kind:'contracts'})
+ assert.equal(contracts.count,1);assert.equal(JSON.stringify(contracts).includes(landlord),false)
+ assert.equal((await rpc(db,'zimob_tenant_portal',{kind:'occurrences'})).count,0)
+ await assert.rejects(rpc(db,'zimob_tenant_conversation',{id:internal.id}),/permissão/)
+ const req={id:crypto.randomUUID(),contract_id:contract,title:'Torneira do locatário',description:'Vazamento na cozinha',category:'hydraulic',priority:'normal'}
+ const occurrence=await rpc(db,'zimob_tenant_request',req)
+ assert.equal((await rpc(db,'zimob_tenant_request',req)).id,occurrence.id)
+ const file=await rpc(db,'zimob_tenant_attachment',{action:'prepare',occurrence_id:occurrence.id,id:crypto.randomUUID(),title:'Foto da torneira',file_name:'foto.png',mime_type:'image/png',file_size:4})
+ await db.query("INSERT INTO storage.objects(bucket_id,name,metadata) VALUES('rental-tenant-files',$1,'{\"size\":4,\"mimetype\":\"image/png\"}')",[file.object_path])
+ await rpc(db,'zimob_tenant_attachment',{action:'confirm',occurrence_id:occurrence.id,id:file.id})
+ assert.equal((await rpc(db,'zimob_tenant_attachment',{occurrence_id:occurrence.id})).count,1)
+ const statements=await rpc(db,'zimob_portal_statements',{mode:'tenant'})
+ assert.equal(statements.count,1);assert.equal(statements.rows[0].expected,1000);assert.equal(statements.rows[0].received,100)
+ assert.equal(Object.hasOwn(statements.rows[0],'transferred'),false)
+ assert.equal(JSON.stringify(statements).includes('Repasse privado'),false)
+ assert.equal(JSON.stringify(statements).includes('JUSTIFICATIVA INTERNA'),false)
+ assert.equal(JSON.stringify(statements).includes('documento-privado'),false)
+ for(const line of statements.rows[0].lines)assert.deepEqual(Object.keys(line).sort(),['title','amount','debtor','creditor'].sort())
+ assert.equal((await rpc(db,'zimob_portal_statements',{mode:'landlord'})).count,0)
+ await login(db,ids.owner)
+ await rpc(db,'zimob_tenant_conversation',{id:occurrence.id,action:'send',message_id:crypto.randomUUID(),body:'Equipe agendará o atendimento'})
+ await login(db,ids.broker)
+ const owner=await rpc(db,'zimob_portal_statements',{mode:'landlord'})
+ assert.equal(owner.rows[0].expected,940);assert.equal(owner.rows[0].transferred,50)
+ assert.equal((await db.query("SELECT * FROM storage.objects WHERE bucket_id='rental-tenant-files'")).rows.length,0)
+ await assert.rejects(rpc(db,'zimob_tenant_attachment',{occurrence_id:occurrence.id}),/permissão/)
+ await login(db,ids.other)
+ assert.equal((await rpc(db,'zimob_tenant_conversation',{id:occurrence.id})).count,2)
+ await assert.rejects(rpc(db,'zimob_portal_conversation',{id:occurrence.id}),/permissão/)
+ await login(db,ids.owner)
+ await rpc(db,'zimob_tenant_portal_access',{action:'revoke',person_id:tenant})
+ await login(db,ids.other)
+ assert.equal((await rpc(db,'zimob_tenant_portal',{kind:'contracts'})).has_access,false)
+ assert.equal((await rpc(db,'zimob_portal_statements',{mode:'tenant'})).count,0)
+ await assert.rejects(rpc(db,'zimob_tenant_conversation',{id:occurrence.id}),/permissão/)
+ }finally{await db.close()}
+})
+
 test('Validade de assinatura: somente o master altera e o bootstrap retorna a data',async()=>{
  const db=await fixture();try{
  await login(db,ids.master)

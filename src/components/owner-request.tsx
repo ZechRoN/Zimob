@@ -12,16 +12,18 @@ export function OwnerRequest({
   contractId,
   onCreated,
   onBusyChange,
+  role = 'landlord',
 }: {
   contractId: string;
   onCreated: (id: string, title: string) => void;
   onBusyChange: (busy: boolean) => void;
+  role?: 'landlord'|'tenant';
 }) {
   const qc = useQueryClient();
   const [id, setId] = useState(() => crypto.randomUUID());
   const save = useMutation({
     mutationFn: async (input: Record<string, Json>) => {
-      const { data, error } = await supabase.rpc("zimob_owner_request", { input });
+      const { data, error } = await supabase.rpc(role==='tenant'?"zimob_tenant_request":"zimob_owner_request", { input });
       if (error) throw error;
       const result = data as { id?: string };
       if (!result?.id) throw new Error("Não foi possível conferir a solicitação.");
@@ -29,6 +31,7 @@ export function OwnerRequest({
     },
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ["owner-portal"] });
+      qc.invalidateQueries({ queryKey: ["tenant-portal"] });
       qc.invalidateQueries({ queryKey: ["rental-occurrences"] });
       onCreated(result.id, result.title);
     },

@@ -16,7 +16,7 @@ type Attachment = {
   object_path: string;
   status: "pending" | "ready";
   archived: boolean;
-  sender: "agency" | "landlord";
+  sender: "agency" | "landlord" | "tenant";
   created_at: string;
   can_manage: boolean;
   can_confirm: boolean;
@@ -26,10 +26,12 @@ export function PortalAttachments({
   occurrenceId,
   disabled,
   onBusyChange,
+  role = 'landlord',
 }: {
   occurrenceId: string;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
+  role?: 'landlord'|'tenant';
 }) {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -42,12 +44,14 @@ export function PortalAttachments({
     [retry, setRetry] = useState<Attachment | null>(null),
     [formKey, setFormKey] = useState(0),
     [notice, setNotice] = useState("");
-  const key = ["portal-attachments", user?.id, occurrenceId];
+  const key = ["portal-attachments", user?.id, occurrenceId,role];
+  const rpc=role==='tenant'?'zimob_tenant_attachment':'zimob_portal_attachment';
+  const bucket=role==='tenant'?'rental-tenant-files':'rental-portal-files';
   const q = useQuery({
     queryKey: [...key, archived, page],
     staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("zimob_portal_attachment", {
+      const { data, error } = await supabase.rpc(rpc, {
         input: { occurrence_id: occurrenceId, page, include_archived: archived },
       });
       if (error) throw error;
@@ -66,7 +70,7 @@ export function PortalAttachments({
     setFormKey((k) => k + 1);
   };
   const finalize = async (attachmentId: string) => {
-    const { error } = await supabase.rpc("zimob_portal_attachment", {
+    const { error } = await supabase.rpc(rpc, {
       input: { occurrence_id: occurrenceId, id: attachmentId, action: "confirm" },
     });
     if (error) throw error;
@@ -83,7 +87,7 @@ export function PortalAttachments({
           file.size !== retry.file_size)
       )
         throw new Error("Selecione o mesmo arquivo do envio pendente.");
-      const { data, error } = await supabase.rpc("zimob_portal_attachment", {
+      const { data, error } = await supabase.rpc(rpc, {
         input: {
           action: "prepare",
           occurrence_id: occurrenceId,
@@ -99,7 +103,7 @@ export function PortalAttachments({
       if (!row?.id || !row.object_path) throw new Error("Não foi possível preparar o envio.");
       if (row.status !== "ready") {
         const { error: uploadError } = await supabase.storage
-          .from("rental-portal-files")
+          .from(bucket)
           .upload(row.object_path, file, { contentType: file.type, upsert: false });
         if (uploadError)
           throw new Error(
@@ -126,7 +130,7 @@ export function PortalAttachments({
     }) => {
       if (kind === "confirm") return finalize(row.id);
       if (kind === "archive") {
-        const { error } = await supabase.rpc("zimob_portal_attachment", {
+        const { error } = await supabase.rpc(rpc, {
           input: {
             occurrence_id: occurrenceId,
             id: row.id,
@@ -138,7 +142,7 @@ export function PortalAttachments({
         return;
       }
       const { data, error } = await supabase.storage
-        .from("rental-portal-files")
+        .from(bucket)
         .download(row.object_path);
       if (error) throw error;
       const url = URL.createObjectURL(data);
@@ -331,7 +335,7 @@ export function PortalAttachments({
               onChange={(e) => setConfirmed(e.target.checked)}
             />
             <span>
-              Conferi o arquivo e quero compartilhá-lo com a imobiliária e os proprietários
+              Conferi o arquivo e quero compartilhá-lo com a imobiliária e os {role==='tenant'?'locatários':'proprietários'}{" "}
               liberados para este contrato.
             </span>
           </label>

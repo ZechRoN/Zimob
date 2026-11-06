@@ -212,7 +212,7 @@ function PeoplePage() {
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {(cu.isSuperAdmin||['owner','admin'].includes(cu.companyUser?.role))&&person.roles.some(role=>role==='proprietario'||role==='locador')&&<Button variant="outline" size="sm" onClick={()=>setDetails({person,tab:'portal'})}>Portal do proprietário</Button>}
+                    {(cu.isSuperAdmin||['owner','admin'].includes(cu.companyUser?.role))&&person.roles.some(role=>role==='proprietario'||role==='locador'||role==='locatario')&&<Button variant="outline" size="sm" onClick={()=>setDetails({person,tab:'portal'})}>Acesso aos portais</Button>}
                     <Button
                       variant="outline"
                       size="sm"
@@ -275,7 +275,7 @@ function PeoplePage() {
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {details?.tab === "portal" ? "Acesso do proprietário" : details?.tab === "banks" ? "Contas bancárias" : "Documentos privados"}
+              {details?.tab === "portal" ? "Acesso aos portais" : details?.tab === "banks" ? "Contas bancárias" : "Documentos privados"}
             </DialogTitle>
             <DialogDescription>{details?.person.name}</DialogDescription>
           </DialogHeader>

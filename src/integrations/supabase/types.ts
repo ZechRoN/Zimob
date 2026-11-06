@@ -22,6 +22,7 @@ export type Database = {
   }
   public: {
     Tables: {
+      rental_contract_revision: { Row: import('@/lib/rental-revisions').RentalRevision; Insert: never; Update: never; Relationships: [] }
       user_tutorial_progress: { Row: {user_id:string;tutorial_id:string;status:string;step:number;updated_at:string}; Insert: {user_id?:string;tutorial_id:string;status:string;step?:number}; Update: {status?:string;step?:number}; Relationships: [] }
       rental_cash_entry: { Row: import('@/components/rental-cash').CashEntry; Insert: Omit<import('@/components/rental-cash').CashEntry,'id'|'created_at'|'created_by'>; Update: never; Relationships: [] }
       rental_guarantee: { Row: RentalGuarantee; Insert: never; Update: never; Relationships: [] }
@@ -835,6 +836,14 @@ export type Database = {
       zimob_save_rental_guarantee: { Args: { input: Json }; Returns: Json }
       zimob_cancel_repair_credit: { Args: { input: Json }; Returns: Json }
       zimob_rental_review: { Args: { input: Json }; Returns: Json }
+      zimob_amend_rental: { Args: { input: Json }; Returns: Json }
+      zimob_registry_import: { Args: { input: Json }; Returns: Json }
+      zimob_tenant_portal: { Args: { input: Json }; Returns: Json }
+      zimob_tenant_portal_access: { Args: { input: Json }; Returns: Json }
+      zimob_tenant_request: { Args: { input: Json }; Returns: Json }
+      zimob_tenant_conversation: { Args: { input: Json }; Returns: Json }
+      zimob_tenant_attachment: { Args: { input: Json }; Returns: Json }
+      zimob_portal_statements: { Args: { input: Json }; Returns: Json }
       zimob_pending_rental_closings: { Args: { input: Json }; Returns: Json }
       zimob_occurrence_metrics: { Args: { input: Json }; Returns: Json }
       zimob_close_rental: { Args: { input: Json }; Returns: Json }

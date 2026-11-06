@@ -7,7 +7,7 @@ import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { AuthLayout } from './auth-layout'
 
-export function PasswordForm({ recovery = false,returnTo='/entrar',resetPath='/reset-senha' }: { recovery?: boolean;returnTo?:'/entrar'|'/proprietario';resetPath?:'/reset-senha'|'/proprietario-senha' }) {
+export function PasswordForm({ recovery = false,returnTo='/entrar',resetPath='/reset-senha' }: { recovery?: boolean;returnTo?:'/entrar'|'/proprietario'|'/locatario';resetPath?:'/reset-senha'|'/proprietario-senha'|'/locatario-senha' }) {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('')

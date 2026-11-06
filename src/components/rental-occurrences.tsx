@@ -1,4 +1,5 @@
 import { PortalConversation } from "@/components/portal-conversation";
+import { TenantConversation } from "@/components/tenant-conversation";
 import { useEffect, useState } from "react";
 import { agendaDate, occurrenceReturnLabel } from "@/lib/occurrence-agenda";
 import { PrivateDocuments } from "@/components/private-documents";
@@ -247,6 +248,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
   const [creditBusy, setCreditBusy] = useState(false);
   const [checklistBusy, setChecklistBusy] = useState(false);
   const [portalBusy, setPortalBusy] = useState(false);
+  const [tenantBusy, setTenantBusy] = useState(false);
   const key = ["rental-occurrences", contract.company_id, contract.id];
   const [today,setToday]=useState(agendaDate);
   useEffect(()=>{
@@ -398,7 +400,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
       <Dialog
         open={!!view}
         onOpenChange={(open) => {
-          if (!open && !documentsBusy && !creditBusy && !checklistBusy && !portalBusy) setView(null);
+          if (!open && !documentsBusy && !creditBusy && !checklistBusy && !portalBusy && !tenantBusy) setView(null);
         }}
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
@@ -441,7 +443,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
               )}
               <Button
                 variant="outline"
-                disabled={documentsBusy || creditBusy || checklistBusy || portalBusy}
+                disabled={documentsBusy || creditBusy || checklistBusy || portalBusy || tenantBusy}
                 onClick={() => {
                   setForm({ row: view });
                   setView(null);
@@ -450,6 +452,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
                 Atualizar atendimento
               </Button>
               <PortalConversation key={"portal-"+view.id} occurrenceId={view.id} staff onBusyChange={setPortalBusy} />
+              <details className="rounded-lg border p-3"><summary className="cursor-pointer font-medium">Mensagens compartilhadas com o locatário</summary><TenantConversation key={'tenant-'+view.id} occurrenceId={view.id} staff onBusyChange={setTenantBusy}/></details>
               <details className="rounded-lg border p-3"><summary className="cursor-pointer font-medium">Histórico interno, tarefas e créditos</summary>
               <OccurrenceChecklist key={"checklist-" + view.id} row={view} disabled={documentsBusy || creditBusy} onBusyChange={setChecklistBusy} />
               <h3 className="font-semibold">Fotos e comprovantes privados</h3>

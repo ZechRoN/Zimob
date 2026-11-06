@@ -14,6 +14,9 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as EsqueciSenhaRouteImport } from './routes/esqueci-senha'
+import { Route as LocatarioRouteImport } from './routes/locatario'
+import { Route as LocatarioRecuperarRouteImport } from './routes/locatario-recuperar'
+import { Route as LocatarioSenhaRouteImport } from './routes/locatario-senha'
 import { Route as MasterRouteImport } from './routes/master'
 import { Route as ProprietarioRouteImport } from './routes/proprietario'
 import { Route as ProprietarioRecuperarRouteImport } from './routes/proprietario-recuperar'
@@ -77,6 +80,21 @@ const EntrarRoute = EntrarRouteImport.update({
 const EsqueciSenhaRoute = EsqueciSenhaRouteImport.update({
   id: '/esqueci-senha',
   path: '/esqueci-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocatarioRoute = LocatarioRouteImport.update({
+  id: '/locatario',
+  path: '/locatario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocatarioRecuperarRoute = LocatarioRecuperarRouteImport.update({
+  id: '/locatario-recuperar',
+  path: '/locatario-recuperar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocatarioSenhaRoute = LocatarioSenhaRouteImport.update({
+  id: '/locatario-senha',
+  path: '/locatario-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MasterRoute = MasterRouteImport.update({
@@ -281,6 +299,9 @@ export interface FileRoutesByFullPath {
   '/demo': typeof DemoRouteWithChildren
   '/entrar': typeof EntrarRoute
   '/esqueci-senha': typeof EsqueciSenhaRoute
+  '/locatario': typeof LocatarioRoute
+  '/locatario-recuperar': typeof LocatarioRecuperarRoute
+  '/locatario-senha': typeof LocatarioSenhaRoute
   '/master': typeof MasterRouteWithChildren
   '/proprietario': typeof ProprietarioRoute
   '/proprietario-recuperar': typeof ProprietarioRecuperarRoute
@@ -327,6 +348,9 @@ export interface FileRoutesByTo {
   '/demo': typeof DemoRouteWithChildren
   '/entrar': typeof EntrarRoute
   '/esqueci-senha': typeof EsqueciSenhaRoute
+  '/locatario': typeof LocatarioRoute
+  '/locatario-recuperar': typeof LocatarioRecuperarRoute
+  '/locatario-senha': typeof LocatarioSenhaRoute
   '/master': typeof MasterRouteWithChildren
   '/proprietario': typeof ProprietarioRoute
   '/proprietario-recuperar': typeof ProprietarioRecuperarRoute
@@ -374,6 +398,9 @@ export interface FileRoutesById {
   '/demo': typeof DemoRouteWithChildren
   '/entrar': typeof EntrarRoute
   '/esqueci-senha': typeof EsqueciSenhaRoute
+  '/locatario': typeof LocatarioRoute
+  '/locatario-recuperar': typeof LocatarioRecuperarRoute
+  '/locatario-senha': typeof LocatarioSenhaRoute
   '/master': typeof MasterRouteWithChildren
   '/proprietario': typeof ProprietarioRoute
   '/proprietario-recuperar': typeof ProprietarioRecuperarRoute
@@ -422,6 +449,9 @@ export interface FileRouteTypes {
     | '/demo'
     | '/entrar'
     | '/esqueci-senha'
+    | '/locatario'
+    | '/locatario-recuperar'
+    | '/locatario-senha'
     | '/master'
     | '/proprietario'
     | '/proprietario-recuperar'
@@ -468,6 +498,9 @@ export interface FileRouteTypes {
     | '/demo'
     | '/entrar'
     | '/esqueci-senha'
+    | '/locatario'
+    | '/locatario-recuperar'
+    | '/locatario-senha'
     | '/master'
     | '/proprietario'
     | '/proprietario-recuperar'
@@ -514,6 +547,9 @@ export interface FileRouteTypes {
     | '/demo'
     | '/entrar'
     | '/esqueci-senha'
+    | '/locatario'
+    | '/locatario-recuperar'
+    | '/locatario-senha'
     | '/master'
     | '/proprietario'
     | '/proprietario-recuperar'
@@ -561,6 +597,9 @@ export interface RootRouteChildren {
   DemoRoute: typeof DemoRouteWithChildren
   EntrarRoute: typeof EntrarRoute
   EsqueciSenhaRoute: typeof EsqueciSenhaRoute
+  LocatarioRoute: typeof LocatarioRoute
+  LocatarioRecuperarRoute: typeof LocatarioRecuperarRoute
+  LocatarioSenhaRoute: typeof LocatarioSenhaRoute
   MasterRoute: typeof MasterRouteWithChildren
   ProprietarioRoute: typeof ProprietarioRoute
   ProprietarioRecuperarRoute: typeof ProprietarioRecuperarRoute
@@ -608,6 +647,27 @@ declare module '@tanstack/react-router' {
       path: '/esqueci-senha'
       fullPath: '/esqueci-senha'
       preLoaderRoute: typeof EsqueciSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/locatario': {
+      id: '/locatario'
+      path: '/locatario'
+      fullPath: '/locatario'
+      preLoaderRoute: typeof LocatarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/locatario-recuperar': {
+      id: '/locatario-recuperar'
+      path: '/locatario-recuperar'
+      fullPath: '/locatario-recuperar'
+      preLoaderRoute: typeof LocatarioRecuperarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/locatario-senha': {
+      id: '/locatario-senha'
+      path: '/locatario-senha'
+      fullPath: '/locatario-senha'
+      preLoaderRoute: typeof LocatarioSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/master': {
@@ -975,6 +1035,9 @@ const rootRouteChildren: RootRouteChildren = {
   DemoRoute: DemoRouteWithChildren,
   EntrarRoute: EntrarRoute,
   EsqueciSenhaRoute: EsqueciSenhaRoute,
+  LocatarioRoute: LocatarioRoute,
+  LocatarioRecuperarRoute: LocatarioRecuperarRoute,
+  LocatarioSenhaRoute: LocatarioSenhaRoute,
   MasterRoute: MasterRouteWithChildren,
   ProprietarioRoute: ProprietarioRoute,
   ProprietarioRecuperarRoute: ProprietarioRecuperarRoute,
