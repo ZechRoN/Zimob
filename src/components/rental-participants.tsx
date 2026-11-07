@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { RentalContract } from "@/lib/rentals";
 import { registryError } from "@/lib/people-property";
-import { rentalMoney as brl } from "@/lib/rentals";
+import { rentalMoney as brl, adminFeeLabel } from "@/lib/rentals";
 
 export function RentalParticipants({ contract }: { contract: RentalContract }) {
   const q = useQuery({
@@ -67,7 +67,7 @@ export function RentalParticipants({ contract }: { contract: RentalContract }) {
       )}
       <p>
         <strong>Aluguel:</strong> {brl(contract.rent)} · <strong>Administração:</strong>{" "}
-        {contract.admin_rate}%
+        {adminFeeLabel(contract)}
       </p>
     </div>
   );

@@ -8,11 +8,17 @@ export type RentalRevision = {
   effective_month: string;
   rent: number;
   admin_rate: number;
+  admin_fee_type?: "percentage" | "fixed";
+  admin_fixed_amount?: number;
+  admin_fixed_prorate?: boolean;
   due_day: number;
   due_month_offset: number;
   previous_terms: {
     rent: number;
     admin_rate: number;
+    admin_fee_type?: "percentage" | "fixed";
+    admin_fixed_amount?: number;
+    admin_fixed_prorate?: boolean;
     due_day: number;
     due_month_offset: number;
     end_date: string;

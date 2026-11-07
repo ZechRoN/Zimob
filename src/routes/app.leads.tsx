@@ -22,15 +22,8 @@ import { dateBR } from "@/lib/format";
 
 export const Route = createFileRoute("/app/leads")({ component: Leads });
 
-const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
-  novo:             { label: "Novo",         color: "#166534", bg: "#DCFCE7" },
-  em_atendimento:   { label: "Em atendim.",  color: "#1E40AF", bg: "#DBEAFE" },
-  qualificado:      { label: "Qualificado",  color: "#C2410C", bg: "#FFEDD5" },
-  visita_marcada:   { label: "Visita",       color: "#A16207", bg: "#FEF3C7" },
-  proposta:         { label: "Proposta",     color: "#15803D", bg: "#DCFCE7" },
-  fechado:          { label: "Fechado",      color: "#166534", bg: "#BBF7D0" },
-  perdido:          { label: "Perdido",      color: "#991B1B", bg: "#FEE2E2" },
-};
+import { LEAD_STATUS_META } from '@/lib/pipeline-stages';
+const STATUS_META = LEAD_STATUS_META;
 const SOURCE_META: Record<string, string> = {
   site: "🌐 Site", instagram: "📷 Instagram", whatsapp: "💬 WhatsApp",
   indicacao: "🤝 Indicação", google: "🔍 Google", facebook: "📘 Facebook", outro: "📥 Outro",
@@ -38,8 +31,8 @@ const SOURCE_META: Record<string, string> = {
 
 function leadScore(l: any) {
   if (l.status === "fechado") return 100;
-  if (l.status === "proposta" || l.status === "qualificado") return 85;
-  if (l.status === "visita_marcada") return 72;
+  if (["proposta", "qualificado", "negociacao", "contrato"].includes(l.status)) return 85;
+  if (["visita_marcada", "visita_realizada"].includes(l.status)) return 72;
   if (l.status === "em_atendimento") return 55;
   if (l.status === "perdido") return 10;
   return 35;

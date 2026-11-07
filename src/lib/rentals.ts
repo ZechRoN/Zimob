@@ -17,6 +17,9 @@ export type RentalContract = {
   termination_date: string | null;
   rent: number;
   admin_rate: number;
+  admin_fee_type?: "percentage" | "fixed";
+  admin_fixed_amount?: number;
+  admin_fixed_prorate?: boolean;
   letting_rate?: number;
   waive_first_admin?: boolean;
   proration: "actual_days" | "full_month";
@@ -105,6 +108,18 @@ export type RentalPreview = {
   }[];
 };
 export const rentalError = (e: { code?: string; message?: string }) =>
-  e.code === "23505"
-    ? "Já existe um contrato com este código nesta imobiliária."
-    : e.message || "Não foi possível concluir a operação.";
+  e.code === "23514" && e.message?.includes("rental_contract_check2")
+    ? "Locador e locatário devem ser pessoas diferentes. Selecione o cadastro correto em cada campo."
+    : e.code === "23505"
+      ? "Já existe um contrato com este código nesta imobiliária."
+      : e.message || "Não foi possível concluir a operação.";
+
+export const adminFeeLabel = (
+  terms: Pick<
+    RentalContract,
+    "admin_rate" | "admin_fee_type" | "admin_fixed_amount" | "admin_fixed_prorate"
+  >,
+) =>
+  terms.admin_fee_type === "fixed"
+    ? `${rentalMoney(terms.admin_fixed_amount ?? 0)}/mês${terms.admin_fixed_prorate ? " (proporcional aos dias)" : ""}`
+    : `${terms.admin_rate.toLocaleString("pt-BR")}% sobre o aluguel`;

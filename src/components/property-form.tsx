@@ -1,4 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PropertyCodeField } from "@/components/registry-code-field";
+import {
+  createPostalCodeAutofill,
+  fetchPostalAddress,
+  validatePropertyPhoto,
+  PROPERTY_PHOTO_TYPES,
+} from "@/lib/registry-code";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -29,6 +36,22 @@ export function PropertyForm({
   onSave: (value: PropertySubmission) => void;
 }) {
   const [error, setError] = useState("");
+  const [propertyType, setPropertyType] = useState(property?.type || "apartamento");
+  const [cepStatus, setCepStatus] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const [postal] = useState(() =>
+    createPostalCodeAutofill({
+      read: (name) =>
+        (formRef.current?.elements.namedItem(name) as HTMLInputElement | null)?.value || "",
+      write: (name, value) => {
+        const field = formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
+        if (field) field.value = value;
+      },
+      fetchAddress: fetchPostalAddress,
+      onStatus: setCepStatus,
+    }),
+  );
+  useEffect(() => () => postal.cancel(), [postal]);
   const [ownerSearch, setOwnerSearch] = useState("");
   const [ownerChoice, setOwnerChoice] = useState<string | undefined>();
   const internal = useQuery({
@@ -109,24 +132,6 @@ export function PropertyForm({
       <Input
         id={"property-" + name}
         name={name}
-        onBlur={name === 'zip_code' ? async (event) => {
-          const input=event.currentTarget;
-          const cep=input.value.replace(/\D/g,'');
-          const form=input.form;
-          if(!form || !/^\d{8}$/.test(cep)) return;
-          const names=['street','neighborhood','city','state'];
-          const original=names.map(name=>(form.elements.namedItem(name) as HTMLInputElement)?.value);
-          try {
-            const response=await fetch(`https://viacep.com.br/ws/${cep}/json/`,{signal:AbortSignal.timeout(10000)});
-            if(!response.ok) throw new Error('Consulta indisponível');
-            const data=await response.json();
-            if(data.erro) throw new Error('CEP não encontrado. Preencha o endereço manualmente.');
-            if(!input.isConnected || input.value.replace(/\D/g,'')!==cep)return;
-            const values=[data.logradouro,data.bairro,data.localidade,data.uf];
-            names.forEach((name,index)=>{const field=form.elements.namedItem(name) as HTMLInputElement|null;if(field && field.value===original[index] && typeof values[index]==='string' && values[index])field.value=values[index];});
-            toast.success('Endereço consultado. Confira número e complemento.');
-          } catch(error) {toast.error(error instanceof Error?error.message:'Não foi possível consultar o CEP. Preencha manualmente.');}
-        } : undefined}
         defaultValue={String(value ?? "")}
         type={type}
         required={required}
@@ -149,6 +154,11 @@ export function PropertyForm({
         id={"property-" + name}
         name={name}
         defaultValue={value}
+        onChange={
+          name === "type"
+            ? (event) => setPropertyType(event.target.value as PropertyRow["type"])
+            : undefined
+        }
         className="h-10 w-full rounded-md border bg-background px-3 text-sm"
       >
         {Object.entries(options).map(([v, l]) => (
@@ -161,7 +171,19 @@ export function PropertyForm({
   );
   return (
     <form
+      ref={formRef}
       className="space-y-6"
+      onChangeCapture={(event) => {
+        const input = event.target;
+        if (!(
+          input instanceof HTMLInputElement ||
+          input instanceof HTMLSelectElement ||
+          input instanceof HTMLTextAreaElement
+        ))
+          return;
+        if (input.name === "zip_code") void postal.lookup(input.value);
+        else if (input.name) postal.markEdited(input.name);
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         setError("");
@@ -171,12 +193,7 @@ export function PropertyForm({
             [...data.entries()].filter(([, v]) => typeof v === "string"),
           ) as Record<string, string>;
           const file = data.get("photo") as File | null;
-          if (
-            file?.size &&
-            (file.size > 5 * 1024 * 1024 ||
-              !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type))
-          )
-            throw new Error("Use uma imagem JPG, PNG, WebP ou GIF com até 5 MB.");
+          if (file?.size) validatePropertyPhoto(file);
           const details: Record<string, string | null> = {};
           if (canManageInternal)
             for (const name of [
@@ -205,10 +222,16 @@ export function PropertyForm({
           <h3 className="font-semibold">Informações do imóvel</h3>
           {field("title", "Título", property?.title, "text", true, 200)}
           <div className="grid gap-4 sm:grid-cols-2">
-            {field("code", "Código do imóvel", property?.code)}
+            <PropertyCodeField
+              companyId={companyId}
+              propertyType={propertyType}
+              initialCode={property?.code}
+            />
             {select("type", "Tipo", property?.type || "apartamento", {
               apartamento: "Apartamento",
               casa: "Casa",
+              sala: "Sala",
+              salao: "Salão",
               terreno: "Terreno",
               comercial: "Comercial",
               rural: "Rural",
@@ -236,6 +259,11 @@ export function PropertyForm({
         </section>
         <section className="space-y-4">
           <h3 className="font-semibold">Endereço e condomínio</h3>
+          {cepStatus && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {cepStatus}
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             {field("zip_code", "CEP", property?.zip_code ?? address.zip_code, "text", false, 12)}
             {field("street", "Logradouro", address.street ?? address.logradouro)}
@@ -266,12 +294,12 @@ export function PropertyForm({
             />
           </div>
           <div>
-            <Label htmlFor="property-photo">Adicionar foto (até 5 MB)</Label>
+            <Label htmlFor="property-photo">Adicionar foto (até 15 MB)</Label>
             <Input
               id="property-photo"
               name="photo"
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
+              accept={PROPERTY_PHOTO_TYPES.join(",")}
             />
             <p className="mt-1 text-xs text-muted-foreground">
               {property?.photos?.length || 0} foto(s) existente(s) serão preservadas.
@@ -416,4 +444,3 @@ export function PropertyForm({
     </form>
   );
 }
-import { toast } from 'sonner';

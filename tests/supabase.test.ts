@@ -660,7 +660,7 @@ test('Fechamento: conferência, imutabilidade, repetição e revisão após canc
 test('Conferência inclui três encargos salvos após a primeira consulta',async()=>{
  const db=await fixture();try{
  await login(db,ids.owner)
- assert.match((await db.query<{code:string}>('SELECT code FROM property WHERE id=$1',[ids.pa])).rows[0].code,/^AP-\d+$/)
+ assert.match((await db.query<{code:string}>('SELECT code FROM property WHERE id=$1',[ids.pa])).rows[0].code,/^AP \d{3,}$/)
  const landlord=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locador encargos',ARRAY['locador']) RETURNING id",[ids.a])).rows[0].id
  const tenant=(await db.query<{id:string}>("INSERT INTO person(company_id,kind,name,roles) VALUES($1,'pf','Locatário encargos',ARRAY['locatario']) RETURNING id",[ids.a])).rows[0].id
  const contract=(await db.query<{id:string}>("INSERT INTO rental_contract(company_id,code,property_id,landlord_id,tenant_id,start_date,end_date,rent,admin_rate,proration,due_day,due_month_offset) VALUES($1,'ENC-TEST',$2,$3,$4,'2026-01-01','2026-12-31',1000,6,'full_month',10,1) RETURNING id",[ids.a,ids.pa,landlord,tenant])).rows[0].id
@@ -883,8 +883,17 @@ test('Supabase: cadastro cria empresa e owner atomicamente',async()=>{
 test('Supabase: catálogo anônimo omite dados privados e reserva duplicada não cria lead órfão',async()=>{
  const db=await fixture();try{
  await login(db,'','anon')
- const catalog=await rpc(db,'zimob_public_api',{action:'catalog',slug:'agency-a'})
+ await db.exec('RESET ROLE')
+ await db.query("UPDATE property SET address=$1::jsonb, city='Fortaleza',neighborhood='Centro' WHERE id=$2",[JSON.stringify({street:'PRIVADO-123',number:'999',complement:'Fundos',zip:'60000-000',lat:-3.7,lng:-38.5}),ids.pa])
+ await login(db,'','anon')
+ const catalog=await rpc(db,'zimob_public_api',{action:'catalog',slug:'agency-a',id:ids.pa})
  assert.equal(catalog.properties.length,1)
+ for(const property of [...catalog.properties,catalog.property,...(catalog.similar||[])].filter(Boolean)) {
+   for(const key of ['address','street','number','complement','zip','zip_code','lat','lng']) assert.equal(property[key],undefined)
+ }
+ assert.equal(catalog.properties[0].city,'Fortaleza')
+ assert.equal(catalog.properties[0].neighborhood,'Centro')
+ assert.equal(JSON.stringify(catalog).includes('PRIVADO-123'),false)
  assert.equal(catalog.properties[0].owner_email,undefined)
  assert.equal(catalog.company.owner_email,undefined)
  const day=new Date(Date.now()+7*86400000);day.setUTCHours(12,0,0,0)

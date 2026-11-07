@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { MoneyInput } from "@/components/money-input";
+import { AdminFeeFields } from "@/components/admin-fee-fields";
+import { rentalTermsInput } from "@/lib/rental-input";
+import { RegistryCodeField } from "@/components/registry-code-field";
 
 function PartySelect({
   companyId,
@@ -118,7 +122,13 @@ export function RentalContractForm({
   pending: boolean;
   onSave: (terms: RentalTerms) => void;
 }) {
-  const field = (name: Exclude<keyof RentalTerms, "waive_first_admin">, label: string, type = "text", props = {}) => (
+  const [error, setError] = useState("");
+  const field = (
+    name: Exclude<keyof RentalTerms, "waive_first_admin" | "admin_fixed_prorate">,
+    label: string,
+    type = "text",
+    props = {},
+  ) => (
     <div key={name}>
       <Label htmlFor={"contract-" + name}>{label}</Label>
       <Input
@@ -137,33 +147,47 @@ export function RentalContractForm({
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        const text = (key: string) => String(data.get(key) || "").trim();
-        onSave({
-          code: text("code"),
-          property_id: text("property_id"),
-          landlord_id: text("landlord_id"),
-          tenant_id: text("tenant_id"),
-          start_date: text("start_date"),
-          end_date: text("end_date"),
-          rent: Number(text("rent")),
-          admin_rate: Number(text("admin_rate")),
-          letting_rate: Number(text("letting_rate")),
-          waive_first_admin: data.get("waive_first_admin") === "on",
-          due_day: Number(text("due_day")),
-          due_month_offset: Number(text("due_month_offset")),
-          proration: text("proration") as RentalTerms["proration"],
-          notes: text("notes") || null,
-        });
+        try {
+          setError("");
+          onSave(
+            rentalTermsInput(
+              Object.fromEntries([...data].map(([key, value]) => [key, String(value)])),
+              data.get("waive_first_admin") === "on",
+              data.get("admin_fixed_prorate") === "on",
+            ),
+          );
+        } catch (error) {
+          setError((error as Error).message);
+        }
       }}
     >
       <fieldset disabled={pending} className="space-y-4">
         <div className="rounded-lg border p-3 space-y-2">
           <Label htmlFor="letting-rate">Taxa de locação na primeira competência (%)</Label>
-          <Input id="letting-rate" name="letting_rate" type="number" min="0" max="100" step="0.01" defaultValue={contract?.letting_rate ?? 0} required />
-          <label className="flex items-center gap-2 text-sm"><input name="waive_first_admin" type="checkbox" defaultChecked={contract?.waive_first_admin ?? false} />Dispensar administração na primeira competência</label>
-          <p className="text-xs text-muted-foreground">A taxa é descontada do locador e calculada sobre o aluguel da primeira competência, inclusive quando proporcional. Nos meses seguintes vale a administração normal.</p>
+          <Input
+            id="letting-rate"
+            name="letting_rate"
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            defaultValue={contract?.letting_rate ?? 0}
+            required
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              name="waive_first_admin"
+              type="checkbox"
+              defaultChecked={contract?.waive_first_admin ?? false}
+            />
+            Dispensar administração na primeira competência
+          </label>
+          <p className="text-xs text-muted-foreground">
+            A taxa é descontada do locador e calculada sobre o aluguel da primeira competência,
+            inclusive quando proporcional. Nos meses seguintes vale a administração normal.
+          </p>
         </div>
-        {field("code", "Código do contrato", "text", { maxLength: 60, required: false, placeholder: "Gerado automaticamente se vazio" })}
+        <RegistryCodeField companyId={companyId} kind="contract" initialCode={contract?.code} />
         <PartySelect
           companyId={companyId}
           name="property_id"
@@ -196,16 +220,17 @@ export function RentalContractForm({
             min: "1900-01-01",
             max: "2199-12-31",
           })}
-          {field("rent", "Aluguel mensal (R$)", "number", {
-            min: "0.01",
-            max: "999999999.99",
-            step: "0.01",
-          })}
-          {field("admin_rate", "Administração sobre aluguel (%)", "number", {
-            min: "0",
-            max: "100",
-            step: "0.01",
-          })}
+          <div>
+            <Label htmlFor="contract-rent">Aluguel mensal (R$)</Label>
+            <MoneyInput
+              id="contract-rent"
+              name="rent"
+              required
+              min="0.01"
+              defaultValue={contract?.rent ?? ""}
+            />
+          </div>
+          <AdminFeeFields contract={contract} />
           {field("due_day", "Dia do vencimento", "number", { min: 1, max: 31, step: 1 })}
           <div>
             <Label htmlFor="due_month_offset">Mês do vencimento</Label>
@@ -237,9 +262,9 @@ export function RentalContractForm({
           </select>
         </div>
         <p className="text-xs text-muted-foreground">
-          Administração incide no aluguel calculado, sem encargos. Vencimentos em dias inexistentes
-          passam para o último dia do mês. Ativar congela os termos; aditivos ainda não estão
-          disponíveis.
+          Quando percentual, a administração incide no aluguel calculado, sem encargos. A taxa fixa
+          segue a regra mensal escolhida. Vencimentos em dias inexistentes passam para o último dia
+          do mês. Após ativar, use reajustes e aditivos para registrar alterações com histórico.
         </p>
         <div>
           <Label htmlFor="contract-notes">Observações</Label>
@@ -250,6 +275,11 @@ export function RentalContractForm({
             defaultValue={contract?.notes || ""}
           />
         </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <Button type="submit">{pending ? "Salvando…" : "Salvar rascunho"}</Button>
       </fieldset>
     </form>

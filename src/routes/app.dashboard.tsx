@@ -1,3 +1,4 @@
+import { PIPELINE_STAGES, STAGE_TO_DB } from '@/lib/pipeline-stages';
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,7 +98,7 @@ function Dashboard() {
   const days=(v:string)=>(Date.now()-new Date(v).getTime())/86400000;
   const forgotten=(chart.data?.leads||[]).filter((x:any)=>!['fechado','perdido'].includes(x.status)&&days(x.updated_at)>15).map((x:any)=>({...x,suggestion:'Revise o cadastro e faça contato.'}));
   const aiInsights={forgotten_leads:forgotten,stalled_proposals:(chart.data?.proposals||[]).filter((x:any)=>x.status==='em_analise'&&days(x.updated_at)>3)};
-  const funnelData=['novo','em_atendimento','qualificado','visita_marcada','proposta','fechado','perdido'].map(stage=>({stage,value:(chart.data?.leads||[]).filter((x:any)=>x.status===stage).length}));
+  const funnelData=PIPELINE_STAGES.map(stage=>({stage:stage.label,value:(chart.data?.leads||[]).filter((x:any)=>x.status===STAGE_TO_DB[stage.id]).length}));
   const propertyTypeData=['casa','apartamento','terreno','comercial','rural'].map(name=>({name,value:(chart.data?.props||[]).filter((x:any)=>x.type===name).length}));
   const s = stats.data;
   return (

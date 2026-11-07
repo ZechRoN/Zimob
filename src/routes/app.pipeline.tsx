@@ -23,16 +23,12 @@ import { motion } from "framer-motion";
 
 export const Route = createFileRoute("/app/pipeline")({ component: Pipeline });
 
-// Map DB lead.status to our 9 stages
-const DB_TO_STAGE: Record<string, string> = {
-  novo: "lead_novo", em_atendimento: "contato_iniciado", qualificado: "qualificado",
-  visita_marcada: "visita_marcada", proposta: "proposta_enviada", fechado: "fechado", perdido: "perdido",
-};
+import { DB_TO_STAGE, STAGE_TO_DB, LEAD_STATUS_META } from '@/lib/pipeline-stages';
 
 function leadTag(l: any): keyof typeof TAG_COLORS {
   if (l.status === "perdido") return "frio";
   if (l.status === "novo") return "novo";
-  if (["qualificado", "proposta", "visita_marcada"].includes(l.status)) return "quente";
+  if (["qualificado", "proposta", "visita_marcada", "visita_realizada", "negociacao", "contrato"].includes(l.status)) return "quente";
   return "morno";
 }
 
@@ -45,24 +41,23 @@ function Pipeline() {
 
   const q = useQuery({
     queryKey: ["pipeline", cu?.company?.id], enabled: !!cu?.company?.id,
-    queryFn: async () => { const { data } = await supabase.from("lead").select("*").eq("company_id", cu!.company.id).order("created_at", { ascending: false }); return data ?? []; },
+    queryFn: async () => { const { data, error } = await supabase.from("lead").select("*").eq("company_id", cu!.company.id).order("created_at", { ascending: false }); if (error) throw error; return data ?? []; },
   });
 
   const onDragEnd = async (r: DropResult) => {
     if (!r.destination) return;
     const targetStage = r.destination.droppableId;
-    // map our stage back to DB status
-    const reverse: Record<string, string> = {
-      lead_novo: "novo", contato_iniciado: "em_atendimento", qualificado: "qualificado",
-      visita_marcada: "visita_marcada", visita_realizada: "visita_marcada",
-      proposta_enviada: "proposta", negociacao: "proposta", fechado: "fechado", perdido: "perdido",
-    };
-    const newStatus = reverse[targetStage] ?? targetStage;
+    const newStatus = STAGE_TO_DB[targetStage];
+    if (!newStatus || targetStage === r.source.droppableId) return;
     const id = r.draggableId;
     qc.setQueryData(["pipeline", cu?.company?.id], (old: any[] = []) => old.map((l) => l.id === id ? { ...l, status: newStatus } : l));
-    const { error } = await supabase.from("lead").update({ status: newStatus as any }).eq("id", id);
+    const { error } = await supabase.from("lead").update({ status: newStatus as any }).eq("company_id", cu!.company.id).eq("id", id).select("id,status").single();
     if (error) { toast.error(error.message); qc.invalidateQueries({ queryKey: ["pipeline"] }); }
-    else toast.success("Lead movido");
+    else {
+      toast.success("Lead movido");
+      qc.invalidateQueries({ queryKey: ["leads"] });
+      qc.invalidateQueries({ queryKey: ["dash-chart"] });
+    }
   };
 
   const selectedLead = (q.data ?? []).find((l: any) => l.id === selectedId);
@@ -74,7 +69,7 @@ function Pipeline() {
         <div className="absolute inset-0 opacity-30 app-grid-bg pointer-events-none" />
         <div className="relative">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-primary">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary blue-pulse" />Pipeline · 9 estágios
+            <span className="h-1.5 w-1.5 rounded-full bg-primary blue-pulse" />Pipeline · {PIPELINE_STAGES.length} estágios
           </div>
           <h1 className="mt-2 text-3xl md:text-4xl font-extrabold tracking-tight">
             Pipeline <span className="text-primary-gradient">de Vendas</span>
@@ -82,6 +77,7 @@ function Pipeline() {
           <p className="mt-1 text-sm text-app-text-muted">Arraste leads entre estágios · {(q.data ?? []).length} oportunidades</p>
         </div>
       </motion.div>
+      {q.error && <p role="alert">Não foi possível carregar os leads: {q.error.message}</p>}
       <DragDropContext onDragEnd={onDragEnd}>
         <div className="flex gap-4 overflow-x-auto pb-6">
           {PIPELINE_STAGES.map((col) => {
@@ -121,7 +117,7 @@ function Pipeline() {
                                 </div>
                                 {l.notes && <div className="text-xs text-app-text-muted line-clamp-2 mb-2">{l.notes}</div>}
                                 <div className="mt-3 rounded-lg border border-app-border bg-app-card-2 px-3 py-2 text-[11px] text-app-text-muted">
-                                  <div className="flex justify-between gap-3"><span>Status</span><span className="font-semibold text-app-text">{l.status}</span></div>
+                                  <div className="flex justify-between gap-3"><span>Status</span><span className="font-semibold text-app-text">{LEAD_STATUS_META[l.status]?.label ?? l.status}</span></div>
                                   {l.source && <div className="mt-1 flex justify-between gap-3"><span>Origem</span><span className="font-semibold text-primary">{l.source}</span></div>}
                                 </div>
                                 <div className="flex items-center justify-between text-xs mt-3">
@@ -219,7 +215,7 @@ function LeadSheet({ leadId, lead, onClose, companyId }: any) {
             <div className="mt-6 space-y-4">
               <div className="flex flex-wrap gap-2">
                 <Badge>{lead.source}</Badge>
-                <Badge variant="outline">{lead.status}</Badge>
+                <Badge variant="outline">{LEAD_STATUS_META[lead.status]?.label ?? lead.status}</Badge>
                 {!!lead.budget_max && <Badge variant="outline">Até {brl(Number(lead.budget_max))}</Badge>}
               </div>
               {lead.notes && <div><div className="text-xs uppercase text-muted-foreground mb-1">Notas</div><p className="text-sm">{lead.notes}</p></div>}

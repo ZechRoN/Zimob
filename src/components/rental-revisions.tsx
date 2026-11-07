@@ -3,12 +3,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { type RentalContract, type RentalReview, rentalMoney, rentalError } from "@/lib/rentals";
+import {
+  type RentalContract,
+  type RentalReview,
+  rentalMoney,
+  rentalError,
+  adminFeeLabel,
+} from "@/lib/rentals";
 import { type RentalRevision, REVISION_KINDS, adjustedRent } from "@/lib/rental-revisions";
 import { dateBR, dateTimeBR } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AdminFeeFields } from "@/components/admin-fee-fields";
+import { MoneyInput } from "@/components/money-input";
+import { parseDecimalInput } from "@/lib/money-input";
 
 export function RentalRevisions({
   contract,
@@ -183,7 +192,7 @@ export function RentalRevisions({
               </p>
               <p>
                 Aluguel: {rentalMoney(r.previous_terms.rent)} → {rentalMoney(r.rent)} ·
-                Administração: {r.admin_rate}%
+                Administração: {adminFeeLabel(r)}
               </p>
               <p>
                 Vencimento: dia {r.due_day}{" "}
@@ -288,7 +297,14 @@ function RevisionForm({
           Aluguel: {rentalMoney(terms.rent)} → {rentalMoney(Number(request.rent))}
         </p>
         <p className="text-sm">
-          Administração: {String(request.admin_rate)}% · Vencimento: dia {String(request.due_day)}{" "}
+          Administração:{" "}
+          {adminFeeLabel({
+            admin_rate: Number(request.admin_rate),
+            admin_fee_type: request.admin_fee_type === "fixed" ? "fixed" : "percentage",
+            admin_fixed_amount: Number(request.admin_fixed_amount || 0),
+            admin_fixed_prorate: request.admin_fixed_prorate === true,
+          })}{" "}
+          · Vencimento: dia {String(request.due_day)}{" "}
           {request.due_month_offset ? "do mês seguinte" : "da competência"}
         </p>
         {request.new_end_date && (
@@ -319,7 +335,16 @@ function RevisionForm({
         try {
           const data = new FormData(e.currentTarget);
           const rent =
-            method === "percentage" ? adjustedRent(terms.rent, percent) : Number(data.get("rent"));
+            method === "percentage"
+              ? adjustedRent(terms.rent, percent)
+              : parseDecimalInput(String(data.get("rent") || ""));
+          if (rent <= 0) throw Error("O aluguel deve ser maior que zero");
+          const feeType =
+            kind === "adjustment"
+              ? terms.admin_fee_type || "percentage"
+              : String(data.get("admin_fee_type"));
+          if (feeType !== "percentage" && feeType !== "fixed")
+            throw Error("Selecione o tipo de administração");
           setRequest({
             contract_id: contract.id,
             request_id: crypto.randomUUID(),
@@ -327,7 +352,23 @@ function RevisionForm({
             kind,
             effective_month: month,
             rent,
-            admin_rate: kind === "adjustment" ? terms.admin_rate : Number(data.get("admin_rate")),
+            admin_fee_type: feeType,
+            admin_rate:
+              kind === "adjustment"
+                ? terms.admin_rate
+                : feeType === "percentage"
+                  ? parseDecimalInput(String(data.get("admin_rate") || ""), 100)
+                  : 0,
+            admin_fixed_amount:
+              kind === "adjustment"
+                ? terms.admin_fixed_amount || 0
+                : feeType === "fixed"
+                  ? parseDecimalInput(String(data.get("admin_fixed_amount") || ""))
+                  : 0,
+            admin_fixed_prorate:
+              kind === "adjustment"
+                ? terms.admin_fixed_prorate || false
+                : feeType === "fixed" && data.get("admin_fixed_prorate") === "on",
             due_day: kind === "adjustment" ? terms.due_day : Number(data.get("due_day")),
             due_month_offset:
               kind === "adjustment" ? terms.due_month_offset : Number(data.get("due_month_offset")),
@@ -373,13 +414,11 @@ function RevisionForm({
       ) : (
         <div>
           <Label htmlFor="revision-rent">Novo aluguel (R$)</Label>
-          <Input
+          <MoneyInput
             id="revision-rent"
             name="rent"
-            type="number"
             min="0.01"
             max="999999999.99"
-            step="0.01"
             defaultValue={terms.rent}
             required
           />
@@ -387,18 +426,8 @@ function RevisionForm({
       )}
       {kind !== "adjustment" && (
         <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <Label htmlFor="revision-admin">Administração (%)</Label>
-            <Input
-              id="revision-admin"
-              name="admin_rate"
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              defaultValue={terms.admin_rate}
-              required
-            />
+          <div className="sm:col-span-3">
+            <AdminFeeFields contract={terms} idPrefix="revision-admin" />
           </div>
           <div>
             <Label htmlFor="revision-day">Dia do vencimento</Label>

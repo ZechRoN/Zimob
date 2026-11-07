@@ -152,6 +152,8 @@ export function propertyPayload(
 }
 
 export function registryError(error: { code?: string; message?: string }) {
+  if (error.code === "23505" && /código|property.*code|code.*key/i.test(error.message || ""))
+    return "Este código já está cadastrado nesta imobiliária. Gere outro código ou informe um diferente.";
   if (error.code === "23505")
     return "Este CPF/CNPJ já está cadastrado nesta imobiliária. Verifique também as pessoas arquivadas.";
   if (["42P01", "PGRST205", "PGRST202"].includes(error.code || ""))

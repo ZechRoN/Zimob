@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { slugify } from "@/lib/format";
 import { registryError } from "@/lib/people-property";
+import { validatePropertyPhoto } from "@/lib/registry-code";
 
 export const Route = createFileRoute("/app/imoveis")({ component: Imoveis });
 function Imoveis() {
@@ -60,6 +61,7 @@ function Imoveis() {
     mutationFn: async (value: PropertySubmission) => {
       const payload = { ...value.property };
       if (value.photo) {
+        validatePropertyPhoto(value.photo);
         const path = cid + "/" + crypto.randomUUID();
         const { error } = await supabase.storage.from("property-photos").upload(path, value.photo);
         if (error) throw error;

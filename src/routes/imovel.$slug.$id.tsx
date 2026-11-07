@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { callBackend } from "@/integrations/supabase/api";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { brl } from "@/lib/format";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, MapPin, Bed, Bath, Square, Car, Check } from "lucide-react";
 import { toast } from "sonner";
-import { PublicHeader, PublicFooter } from "./imoveis.$slug";
+import { PublicHeader, PublicFooter } from "@/components/public-showcase-layout";
 
 export const Route = createFileRoute("/imovel/$slug/$id")({
   head: ({ params }) => ({
@@ -30,14 +30,6 @@ function ImovelLuxe() {
     queryFn: async () => callBackend('/api/public',{action:'catalog',slug,id}),
   });
   const [idx, setIdx] = useState(0);
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 80);
-    window.addEventListener("scroll", onScroll); onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   if (q.isLoading) return <div className="min-h-screen bg-[var(--luxe-ivory)] flex items-center justify-center text-sm uppercase tracking-luxe text-[var(--luxe-charcoal)]/50">Carregando...</div>;
   const p = q.data?.property;
   const c = q.data?.company;
@@ -48,7 +40,7 @@ function ImovelLuxe() {
 
   return (
     <div className="min-h-screen bg-[var(--luxe-ivory)] text-[var(--luxe-charcoal)] font-sans-luxe">
-      <PublicHeader c={c} scrolled={scrolled} menuOpen={menuOpen} setMenuOpen={setMenuOpen} slug={slug} />
+      <PublicHeader c={c} slug={slug} />
 
       {/* GALERIA */}
       <section className="relative pt-24 bg-[var(--luxe-charcoal)]">
@@ -61,11 +53,11 @@ function ImovelLuxe() {
           )}
           {photos.length > 1 && (
             <>
-              <button onClick={() => setIdx((i) => (i - 1 + photos.length) % photos.length)}
+              <button aria-label="Foto anterior" onClick={() => setIdx((i) => (i - 1 + photos.length) % photos.length)}
                 className="absolute left-6 top-1/2 -translate-y-1/2 h-12 w-12 bg-app-card/10 hover:bg-[var(--luxe-gold)] text-primary-foreground backdrop-blur transition-all flex items-center justify-center">
                 <ChevronLeft className="h-5 w-5" />
               </button>
-              <button onClick={() => setIdx((i) => (i + 1) % photos.length)}
+              <button aria-label="Próxima foto" onClick={() => setIdx((i) => (i + 1) % photos.length)}
                 className="absolute right-6 top-1/2 -translate-y-1/2 h-12 w-12 bg-app-card/10 hover:bg-[var(--luxe-gold)] text-primary-foreground backdrop-blur transition-all flex items-center justify-center">
                 <ChevronRight className="h-5 w-5" />
               </button>
@@ -78,7 +70,7 @@ function ImovelLuxe() {
         {photos.length > 1 && (
           <div className="container mx-auto px-6 py-6 flex gap-3 overflow-x-auto">
             {photos.map((src, i) => (
-              <button key={i} onClick={() => setIdx(i)}
+              <button key={i} aria-label={`Ver foto ${i + 1}`} aria-pressed={i === idx} onClick={() => setIdx(i)}
                 className={`shrink-0 w-24 h-16 overflow-hidden transition ${i === idx ? "ring-2 ring-[var(--luxe-gold)]" : "opacity-60 hover:opacity-100"}`}>
                 <img src={src} alt="" className="w-full h-full object-cover" loading="lazy" />
               </button>
@@ -134,13 +126,6 @@ function ImovelLuxe() {
             </div>
           )}
 
-          {/* Map placeholder */}
-          <div className="mt-14">
-            <div className="text-[11px] uppercase tracking-luxe text-[var(--luxe-gold)] mb-4">Localização</div>
-            <div className="aspect-[16/7] bg-gradient-to-br from-[var(--luxe-navy)] via-[#243042] to-[var(--luxe-charcoal)] flex items-center justify-center text-primary-foreground/40 text-sm uppercase tracking-luxe">
-              {p.neighborhood ?? "Localização privilegiada"}
-            </div>
-          </div>
         </motion.div>
 
         {/* SIDEBAR sticky */}

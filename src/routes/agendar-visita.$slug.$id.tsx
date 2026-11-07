@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { z } from "zod";
 import { callBackend } from "@/integrations/supabase/api";
@@ -11,7 +11,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { brl } from "@/lib/format";
 import { Check, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { PublicHeader, PublicFooter } from "./imoveis.$slug";
+import { PublicHeader, PublicFooter } from "@/components/public-showcase-layout";
 
 export const Route = createFileRoute("/agendar-visita/$slug/$id")({
   head: () => ({ meta: [{ title: "Agendar visita exclusiva — Zimob" }, { name: "robots", content: "noindex" }] }),
@@ -32,14 +32,6 @@ function AgendarLuxe() {
     queryKey: ["luxe-agendar", slug, id],
     queryFn: async () => callBackend('/api/public',{action:'catalog',slug,id}),
   });
-
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 80);
-    window.addEventListener("scroll", onScroll); onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   const [date, setDate] = useState<Date | undefined>();
   const [hora, setHora] = useState<string>("");
@@ -105,7 +97,7 @@ function AgendarLuxe() {
 
   return (
     <div className="min-h-screen bg-[var(--luxe-ivory)] text-[var(--luxe-charcoal)] font-sans-luxe">
-      <PublicHeader c={c} scrolled={scrolled} menuOpen={menuOpen} setMenuOpen={setMenuOpen} slug={slug} />
+      <PublicHeader c={c} slug={slug} />
 
       <main className="pt-24 grid lg:grid-cols-2 min-h-[calc(100vh-96px)]">
         {/* LEFT - property snapshot */}

@@ -13,8 +13,9 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useState } from "react";
-import { Users, Plus, Trash2, Upload, ExternalLink } from "lucide-react";
+import { Users, Plus, Trash2, ExternalLink } from "lucide-react";
 import { BookingLinkCard } from "@/components/booking-link-card";
+import { CompanyLogoUpload } from "@/components/company-logo-upload";
 
 type ConfigTab = 'seguranca' | 'empresa' | 'equipe' | 'vitrine' | 'notificacoes';
 export const Route = createFileRoute("/app/configuracoes")({ component: Config, validateSearch: (search: Record<string, unknown>): { tab?: ConfigTab } => ({ tab: ['seguranca','empresa','equipe','vitrine','notificacoes'].includes(String(search.tab)) ? search.tab as ConfigTab : undefined }) });
@@ -51,21 +52,6 @@ function Empresa({ cu, refetch }: any) {
   const [telefone, setTelefone] = useState(c.telefone ?? "");
   const [email, setEmail] = useState(c.email ?? "");
   const [cor, setCor] = useState(c.cor_primaria ?? "#0EA5E9");
-  const [logoUrl, setLogoUrl] = useState<string>(c.logo_url ?? "");
-  const [uploading, setUploading] = useState(false);
-
-  const onFile = async (file: File) => {
-    setUploading(true);
-    try {
-      const path = `${c.id}/logo-${Date.now()}-${file.name}`;
-      const up = await supabase.storage.from("logos").upload(path, file, { upsert: true });
-      if (up.error) throw up.error;
-      const { data: pub } = supabase.storage.from("logos").getPublicUrl(path);
-      const saved=await supabase.from("company").update({ logo_url: pub.publicUrl }).eq("id", c.id);if(saved.error)throw saved.error;
-      setLogoUrl(pub.publicUrl); refetch(); toast.success("Logo atualizado");
-    } catch (e: any) { toast.error(e.message); } finally { setUploading(false); }
-  };
-
   const save = async () => {
     const { error } = await supabase.from("company").update({ name, cnpj, creci, telefone, email, cor_primaria: cor }).eq("id", c.id);
     if (error) toast.error(error.message); else { toast.success("Salvo"); refetch(); }
@@ -86,13 +72,7 @@ function Empresa({ cu, refetch }: any) {
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle>Aparência e marca</CardTitle></CardHeader><CardContent className="space-y-4">
-      <div>
-        <Label>Logo</Label>
-        <div className="mt-2 border-2 border-dashed rounded-lg p-4 text-center">
-          {logoUrl ? <img src={logoUrl} alt="Logo" className="h-20 mx-auto mb-2" /> : <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />}
-          <Input type="file" accept="image/*" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} className="mt-2" />
-        </div>
-      </div>
+      <CompanyLogoUpload key={c.id} company={c} onSaved={() => { void refetch(); }} />
       <div>
         <Label>Cor primária</Label>
         <div className="flex gap-2 items-center mt-2">
@@ -135,9 +115,10 @@ function Vitrine({ cu, refetch }: any) {
   return (<div className="grid lg:grid-cols-2 gap-4">
     <div className="lg:col-span-2"><BookingLinkCard slug={c.slug} companyName={c.name} /></div>
     <Card><CardHeader><CardTitle>Configurações públicas</CardTitle></CardHeader><CardContent className="space-y-3">
+      <CompanyLogoUpload key={c.id} company={c} onSaved={() => { void refetch(); }} />
       <div><Label>Slug da URL</Label>
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">/vitrine/</span>
+          <span className="text-sm text-muted-foreground">/imoveis/</span>
           <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="minha-imobiliaria" />
         </div>
       </div>
@@ -146,7 +127,7 @@ function Vitrine({ cu, refetch }: any) {
       </div>
       <div><Label>WhatsApp para contato</Label><Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="5511999999999" /></div>
       <Button onClick={save} className="bg-brand text-brand-foreground w-full">Salvar vitrine</Button>
-      {slug && <Link to="/vitrine/$slug" params={{ slug }} target="_blank" className="text-sm text-brand flex items-center gap-1 justify-center mt-2">Ver vitrine pública <ExternalLink className="h-3 w-3" /></Link>}
+      {slug && <Link to="/imoveis/$slug" params={{ slug }} target="_blank" className="text-sm text-brand flex items-center gap-1 justify-center mt-2">Ver vitrine pública <ExternalLink className="h-3 w-3" /></Link>}
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle className="flex items-center justify-between">Depoimentos

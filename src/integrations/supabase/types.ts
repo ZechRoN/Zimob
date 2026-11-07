@@ -836,6 +836,8 @@ export type Database = {
       zimob_save_rental_guarantee: { Args: { input: Json }; Returns: Json }
       zimob_cancel_repair_credit: { Args: { input: Json }; Returns: Json }
       zimob_rental_review: { Args: { input: Json }; Returns: Json }
+      zimob_growth_occurrences: { Args: { input: Json }; Returns: Json }
+      zimob_next_registry_code: { Args: { input: Json }; Returns: string }
       zimob_amend_rental: { Args: { input: Json }; Returns: Json }
       zimob_registry_import: { Args: { input: Json }; Returns: Json }
       zimob_tenant_portal: { Args: { input: Json }; Returns: Json }
@@ -895,6 +897,9 @@ export type Database = {
         | "novo"
         | "em_atendimento"
         | "qualificado"
+        | "visita_realizada"
+        | "negociacao"
+        | "contrato"
         | "visita_marcada"
         | "proposta"
         | "fechado"
@@ -912,6 +917,8 @@ export type Database = {
         | "apartamento"
         | "terreno"
         | "comercial"
+        | "sala"
+        | "salao"
         | "rural"
       proposal_status_enum:
         | "em_analise"
@@ -1070,6 +1077,9 @@ export const Constants = {
         "novo",
         "em_atendimento",
         "qualificado",
+        "visita_realizada",
+        "negociacao",
+        "contrato",
         "visita_marcada",
         "proposta",
         "fechado",
@@ -1089,6 +1099,8 @@ export const Constants = {
         "apartamento",
         "terreno",
         "comercial",
+        "sala",
+        "salao",
         "rural",
       ],
       proposal_status_enum: [

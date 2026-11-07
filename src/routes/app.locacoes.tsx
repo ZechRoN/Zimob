@@ -1,10 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { type RentalContract, type RentalTerms, RENTAL_STATUS, rentalError } from "@/lib/rentals";
+import {
+  type RentalContract,
+  type RentalTerms,
+  RENTAL_STATUS,
+  rentalError,
+  adminFeeLabel,
+} from "@/lib/rentals";
 import { registryError } from "@/lib/people-property";
 import { rentalMoney as brl } from "@/lib/rentals";
 import { RentalContractForm } from "@/components/rental-contract-form";
@@ -36,13 +42,46 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-export const Route = createFileRoute("/app/locacoes")({ component: Rentals });
+export const Route = createFileRoute("/app/locacoes")({
+  validateSearch: (search: Record<string, unknown>): { occurrence_id?: string } => ({
+    occurrence_id:
+      typeof search.occurrence_id === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.occurrence_id)
+        ? search.occurrence_id
+        : undefined,
+  }),
+  component: Rentals,
+});
 function Rentals() {
   const { data: cu } = useCurrentUser();
   const cid = cu?.company?.id as string | undefined;
   const allowed =
     !!cu && (cu.isSuperAdmin || ["owner", "admin", "financeiro"].includes(cu.companyUser?.role));
   const qc = useQueryClient();
+  const occurrenceId = Route.useSearch().occurrence_id;
+  const openedOccurrence = useRef("");
+  const linkedOccurrence = useQuery({
+    queryKey: ["linked-occurrence", cid, occurrenceId],
+    enabled: !!cid && allowed && !!occurrenceId,
+    queryFn: async () => {
+      const occurrence = await supabase
+        .from("rental_occurrence")
+        .select("*")
+        .eq("company_id", cid!)
+        .eq("id", occurrenceId!)
+        .single();
+      if (occurrence.error) throw occurrence.error;
+      const contract = await supabase
+        .from("rental_contract")
+        .select("*")
+        .eq("company_id", cid!)
+        .eq("id", occurrence.data.contract_id)
+        .single();
+      if (contract.error) throw contract.error;
+      return { occurrence: occurrence.data, contract: contract.data };
+    },
+    retry: false,
+  });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(0);
@@ -51,6 +90,22 @@ function Rentals() {
   const [section, setSection] = useState("contracts");
   const [initialOccurrence, setInitialOccurrence] = useState<RentalOccurrence | null>(null);
   const [transition, setTransition] = useState<RentalContract | null>(null);
+  useEffect(() => {
+    const key = `${cid}:${occurrenceId}`;
+    if (!occurrenceId) {
+      openedOccurrence.current = "";
+      return;
+    }
+    if (openedOccurrence.current === key || !allowed) return;
+    if (linkedOccurrence.data && linkedOccurrence.data.contract.company_id === cid) {
+      openedOccurrence.current = key;
+      setInitialOccurrence(linkedOccurrence.data.occurrence);
+      setDetail(linkedOccurrence.data.contract);
+    } else if (linkedOccurrence.error) {
+      openedOccurrence.current = key;
+      toast.error("Não foi possível abrir a ocorrência. Confira o acesso e tente novamente.");
+    }
+  }, [cid, occurrenceId, allowed, linkedOccurrence.data, linkedOccurrence.error]);
   const q = useQuery({
     queryKey: ["rentals", cid, search, status, page],
     enabled: !!cid && allowed,
@@ -78,18 +133,37 @@ function Rentals() {
   };
   const openGuarantee = useMutation({
     mutationFn: async (row: RentalGuaranteeAlert) => {
-      const { data, error } = await supabase.from('rental_contract').select('*').eq('company_id', cid!).eq('id', row.contract_id).single();
+      const { data, error } = await supabase
+        .from("rental_contract")
+        .select("*")
+        .eq("company_id", cid!)
+        .eq("id", row.contract_id)
+        .single();
       if (error) throw error;
       return data;
     },
-    onSuccess: (data) => { if (data.company_id !== cid) return; setInitialOccurrence(null); setDetail(data); },
+    onSuccess: (data) => {
+      if (data.company_id !== cid) return;
+      setInitialOccurrence(null);
+      setDetail(data);
+    },
     onError: (e) => toast.error(registryError(e)),
   });
   const openOccurrence = useMutation({
     mutationFn: async (row: RentalOccurrence) => {
       const [contract, occurrence] = await Promise.all([
-        supabase.from("rental_contract").select("*").eq("company_id", cid!).eq("id", row.contract_id).single(),
-        supabase.from("rental_occurrence").select("*").eq("company_id", cid!).eq("id", row.id).single(),
+        supabase
+          .from("rental_contract")
+          .select("*")
+          .eq("company_id", cid!)
+          .eq("id", row.contract_id)
+          .single(),
+        supabase
+          .from("rental_occurrence")
+          .select("*")
+          .eq("company_id", cid!)
+          .eq("id", row.id)
+          .single(),
       ]);
       if (contract.error) throw contract.error;
       if (occurrence.error) throw occurrence.error;
@@ -97,7 +171,8 @@ function Rentals() {
     },
     onSuccess: (data) => {
       if (data.contract.company_id !== cid) return;
-      setInitialOccurrence(data.occurrence); setDetail(data.contract);
+      setInitialOccurrence(data.occurrence);
+      setDetail(data.contract);
     },
     onError: (e) => toast.error(registryError(e)),
   });
@@ -154,96 +229,175 @@ function Rentals() {
       <PageHeader
         title="Locações"
         description="Contratos, encargos e prévia mensal antes de cobrar."
-        actions={<div className="flex flex-wrap gap-2">{cid&&(cu?.isSuperAdmin||['owner','admin'].includes(cu?.companyUser?.role))&&<RegistryImport companyId={cid}/>}<Button onClick={() => setForm({})}>Novo contrato</Button></div>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {cid && (cu?.isSuperAdmin || ["owner", "admin"].includes(cu?.companyUser?.role)) && (
+              <RegistryImport companyId={cid} />
+            )}
+            <Button onClick={() => setForm({})}>Novo contrato</Button>
+          </div>
+        }
       />
       <div className="flex flex-wrap gap-2" aria-label="Visões de locações">
-        <Button variant={section === "pending" ? "default" : "outline"} aria-pressed={section === "pending"} onClick={() => setSection("pending")}>Fechamentos pendentes</Button>
-        <Button variant={section === "contracts" ? "default" : "outline"} aria-pressed={section === "contracts"} onClick={() => setSection("contracts")}>Contratos</Button>
-        <Button variant={section === "occurrences" ? "default" : "outline"} aria-pressed={section === "occurrences"} onClick={() => setSection("occurrences")}>Central de ocorrências</Button>
-        <Button variant={section === "closings" ? "default" : "outline"} aria-pressed={section === "closings"} onClick={() => setSection("closings")}>Fechamentos mensais</Button>
-        <Button variant={section === "deadlines" ? "default" : "outline"} aria-pressed={section === "deadlines"} onClick={() => setSection("deadlines")}>Vencimentos de contratos</Button>
-        <Button variant={section === "guarantees" ? "default" : "outline"} aria-pressed={section === "guarantees"} onClick={() => setSection("guarantees")}>Validade das garantias</Button>
-      </div>
-      {section === "pending" && cid ? <RentalPendingClosings key={cid} companyId={cid} /> : section === "guarantees" && cid ? <RentalGuaranteeAgenda key={cid} companyId={cid} opening={openGuarantee.isPending} onOpen={(row) => openGuarantee.mutate(row)} /> : section === "deadlines" && cid ? <RentalDeadlines key={cid} companyId={cid} onOpen={(row) => { setInitialOccurrence(null); setDetail(row); }} /> : section === "closings" && cid ? <RentalClosingLedger key={cid} companyId={cid} /> : section === "occurrences" && cid ? <OccurrenceAgenda key={cid} companyId={cid} opening={openOccurrence.isPending} onOpen={(row) => openOccurrence.mutate(row)} /> : <>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Input
-          aria-label="Buscar contrato por código"
-          placeholder="Buscar por código do contrato"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(0);
-          }}
-          className="sm:max-w-md"
-        />
-        <select
-          aria-label="Situação do contrato"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(0);
-          }}
-          className="h-10 rounded-md border bg-background px-3 text-sm"
+        <Button
+          variant={section === "pending" ? "default" : "outline"}
+          aria-pressed={section === "pending"}
+          onClick={() => setSection("pending")}
         >
-          <option value="">Todas as situações</option>
-          {Object.entries(RENTAL_STATUS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+          Fechamentos pendentes
+        </Button>
+        <Button
+          variant={section === "contracts" ? "default" : "outline"}
+          aria-pressed={section === "contracts"}
+          onClick={() => setSection("contracts")}
+        >
+          Contratos
+        </Button>
+        <Button
+          variant={section === "occurrences" ? "default" : "outline"}
+          aria-pressed={section === "occurrences"}
+          onClick={() => setSection("occurrences")}
+        >
+          Central de ocorrências
+        </Button>
+        <Button
+          variant={section === "closings" ? "default" : "outline"}
+          aria-pressed={section === "closings"}
+          onClick={() => setSection("closings")}
+        >
+          Fechamentos mensais
+        </Button>
+        <Button
+          variant={section === "deadlines" ? "default" : "outline"}
+          aria-pressed={section === "deadlines"}
+          onClick={() => setSection("deadlines")}
+        >
+          Vencimentos de contratos
+        </Button>
+        <Button
+          variant={section === "guarantees" ? "default" : "outline"}
+          aria-pressed={section === "guarantees"}
+          onClick={() => setSection("guarantees")}
+        >
+          Validade das garantias
+        </Button>
       </div>
-      {q.isPending ? (
-        <p>Carregando contratos…</p>
-      ) : q.isError ? (
-        <div role="alert">
-          <p>{registryError(q.error)}</p>
-          <Button onClick={() => q.refetch()}>Tentar novamente</Button>
-        </div>
+      {section === "pending" && cid ? (
+        <RentalPendingClosings key={cid} companyId={cid} />
+      ) : section === "guarantees" && cid ? (
+        <RentalGuaranteeAgenda
+          key={cid}
+          companyId={cid}
+          opening={openGuarantee.isPending}
+          onOpen={(row) => openGuarantee.mutate(row)}
+        />
+      ) : section === "deadlines" && cid ? (
+        <RentalDeadlines
+          key={cid}
+          companyId={cid}
+          onOpen={(row) => {
+            setInitialOccurrence(null);
+            setDetail(row);
+          }}
+        />
+      ) : section === "closings" && cid ? (
+        <RentalClosingLedger key={cid} companyId={cid} />
+      ) : section === "occurrences" && cid ? (
+        <OccurrenceAgenda
+          key={cid}
+          companyId={cid}
+          opening={openOccurrence.isPending}
+          onOpen={(row) => openOccurrence.mutate(row)}
+        />
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{q.data.count} contrato(s)</p>
-          {!q.data.rows.length && (
-            <p className="rounded-lg border p-5">Nenhum contrato encontrado.</p>
-          )}
-          {q.data.rows.map((row) => (
-            <article
-              key={row.id}
-              className="flex flex-col justify-between gap-3 rounded-lg border bg-card p-4 sm:flex-row"
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Input
+              aria-label="Buscar contrato por código"
+              placeholder="Buscar por código do contrato"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
+              className="sm:max-w-md"
+            />
+            <select
+              aria-label="Situação do contrato"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(0);
+              }}
+              className="h-10 rounded-md border bg-background px-3 text-sm"
             >
-              <div className="min-w-0 space-y-1">
-                <h2 className="font-semibold break-words">
-                  {row.code} <Badge variant="secondary">{RENTAL_STATUS[row.status]}</Badge>
-                </h2>
-                <p className="text-sm">
-                  Aluguel de origem {brl(row.rent)} · Administração de origem {row.admin_rate}%
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {row.start_date.split("-").reverse().join("/")} a{" "}
-                  {(row.termination_date || row.end_date).split("-").reverse().join("/")}
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => { setInitialOccurrence(null); setDetail(row); }}>
-                Abrir contrato
-              </Button>
-            </article>
-          ))}
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" disabled={!page} onClick={() => setPage(page - 1)}>
-              Anterior
-            </Button>
-            <span>{page + 1}</span>
-            <Button
-              variant="outline"
-              disabled={(page + 1) * 20 >= q.data.count}
-              onClick={() => setPage(page + 1)}
-            >
-              Próxima
-            </Button>
+              <option value="">Todas as situações</option>
+              {Object.entries(RENTAL_STATUS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
+          {q.isPending ? (
+            <p>Carregando contratos…</p>
+          ) : q.isError ? (
+            <div role="alert">
+              <p>{registryError(q.error)}</p>
+              <Button onClick={() => q.refetch()}>Tentar novamente</Button>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">{q.data.count} contrato(s)</p>
+              {!q.data.rows.length && (
+                <p className="rounded-lg border p-5">Nenhum contrato encontrado.</p>
+              )}
+              {q.data.rows.map((row) => (
+                <article
+                  key={row.id}
+                  className="flex flex-col justify-between gap-3 rounded-lg border bg-card p-4 sm:flex-row"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <h2 className="font-semibold break-words">
+                      {row.code} <Badge variant="secondary">{RENTAL_STATUS[row.status]}</Badge>
+                    </h2>
+                    <p className="text-sm">
+                      Aluguel de origem {brl(row.rent)} · Administração de origem{" "}
+                      {adminFeeLabel(row)}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {row.start_date.split("-").reverse().join("/")} a{" "}
+                      {(row.termination_date || row.end_date).split("-").reverse().join("/")}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setInitialOccurrence(null);
+                      setDetail(row);
+                    }}
+                  >
+                    Abrir contrato
+                  </Button>
+                </article>
+              ))}
+              <div className="flex items-center justify-end gap-2">
+                <Button variant="outline" disabled={!page} onClick={() => setPage(page - 1)}>
+                  Anterior
+                </Button>
+                <span>{page + 1}</span>
+                <Button
+                  variant="outline"
+                  disabled={(page + 1) * 20 >= q.data.count}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Próxima
+                </Button>
+              </div>
+            </>
+          )}
         </>
       )}
-      </>}
       <Dialog
         open={!!form}
         onOpenChange={(open) => {
@@ -317,12 +471,34 @@ function Rentals() {
                 )}
               </div>
               <RentalParticipants contract={detail} />
-              <RentalRevisions key={'revisions-'+detail.id} contract={detail} onSaved={saved=>{setDetail(saved);refresh()}} />
+              <RentalRevisions
+                key={"revisions-" + detail.id}
+                contract={detail}
+                onSaved={(saved) => {
+                  setDetail(saved);
+                  refresh();
+                }}
+              />
               <RentalGuarantees key={"guarantees-" + detail.id} contract={detail} />
-              <RentalOccurrences key={"occurrences-" + detail.id} contract={detail} initialOccurrence={initialOccurrence} />
+              <RentalOccurrences
+                key={"occurrences-" + detail.id}
+                contract={detail}
+                initialOccurrence={initialOccurrence}
+              />
               <RentalPreview key={"preview-" + detail.id} contract={detail} />
               <RentalCharges key={"charges-" + detail.id} contract={detail} />
-              <section className="space-y-3"><h3 className="font-semibold">Documentos do contrato</h3><p className="text-sm text-muted-foreground">Organize contrato assinado, vistorias e aditivos. Anexar um arquivo não altera os termos ou o cálculo da locação.</p><PrivateDocuments key={"documents-" + detail.id} companyId={detail.company_id} subject={{ contract_id: detail.id }} /></section>
+              <section className="space-y-3">
+                <h3 className="font-semibold">Documentos do contrato</h3>
+                <p className="text-sm text-muted-foreground">
+                  Organize contrato assinado, vistorias e aditivos. Anexar um arquivo não altera os
+                  termos ou o cálculo da locação.
+                </p>
+                <PrivateDocuments
+                  key={"documents-" + detail.id}
+                  companyId={detail.company_id}
+                  subject={{ contract_id: detail.id }}
+                />
+              </section>
             </div>
           )}
         </DialogContent>
@@ -375,4 +551,3 @@ function Rentals() {
     </div>
   );
 }
-
