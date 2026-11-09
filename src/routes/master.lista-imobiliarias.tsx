@@ -1,5 +1,6 @@
 import { DeleteCompanyDialog } from '@/components/delete-company-dialog';
 import { SubscriptionValidityForm } from '@/components/subscription-validity-form';
+import { CompanyPlanForm } from '@/components/company-plan-form';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -94,6 +95,7 @@ function Page() {
                   <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`Ações de ${c.name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => setDetail(c)}>Ver detalhes</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setDetail(c)}>Alterar plano</DropdownMenuItem>
                     {["blocked", "canceled"].includes(c.status) && <DropdownMenuItem className="text-destructive" onClick={() => setDeleting({ id: c.id, name: c.name })}>Excluir imobiliária</DropdownMenuItem>}
                     <DropdownMenuSeparator />
                     {c.status !== "blocked" && <DropdownMenuItem onClick={() => action(() => setStatus({ data: { companyId: c.id, status: "blocked" } }), "Suspensa")}>Suspender</DropdownMenuItem>}
@@ -142,6 +144,7 @@ function Page() {
             <Field label="Responsável">{detail.owner_email ?? "—"}</Field>
             <Field label="Status"><StatusBadge s={detail.status} /></Field>
             <Field label="Plano"><Badge variant="outline" className="capitalize">{detail.plano}</Badge> · {brl(PLANS[detail.plano] ?? 0)}/mês</Field>
+            <CompanyPlanForm key={`${detail.id}:${detail.plano}`} company={detail} onSaved={plano => setDetail((current: any) => current?.id === detail.id ? { ...current, plano } : current)} />
             <Field label="CNPJ">{detail.cnpj ?? "—"}</Field>
             <Field label="CRECI">{detail.creci ?? "—"}</Field>
             <Field label="Telefone">{detail.telefone ?? "—"}</Field>

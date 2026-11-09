@@ -59,6 +59,28 @@ async function rpc(db:PGlite,name:string,args:object) {
  return (await db.query<{result:any}>(`SELECT public.${name}($1::jsonb) AS result`,[JSON.stringify(args)])).rows[0].result
 }
 
+test('Plano da imobiliária: Master troca planos sem alterar validade e usuários comuns não podem trocar',async()=>{
+ const db=await fixture();try{
+ await login(db,ids.master)
+ await db.query("UPDATE company SET plano='starter',trial_ate='2026-11-20',subscription_ends_on='2027-02-28' WHERE id=$1",[ids.a])
+ for(const [previous,next] of [['starter','pro'],['pro','enterprise'],['enterprise','starter']]){
+  const changed=await db.query<{plano:string}>("UPDATE company SET plano=$1 WHERE id=$2 AND plano=$3 RETURNING plano",[next,ids.a,previous])
+  assert.equal(changed.rows[0].plano,next)
+ }
+ assert.equal((await db.query("UPDATE company SET plano='enterprise' WHERE id=$1 AND plano='pro' RETURNING id",[ids.a])).rows.length,0,'Um painel desatualizado não sobrescreve o plano atual')
+ await login(db,ids.owner)
+ await assert.rejects(db.query("UPDATE company SET plano='enterprise' WHERE id=$1",[ids.a]),/administrativos|permission/)
+ await login(db,ids.broker)
+ assert.equal((await db.query("UPDATE company SET plano='enterprise' WHERE id=$1 RETURNING id",[ids.a])).rows.length,0)
+ await login(db,ids.other)
+ assert.equal((await db.query("UPDATE company SET plano='enterprise' WHERE id=$1 RETURNING id",[ids.a])).rows.length,0)
+ await login(db,ids.master)
+ const saved=(await db.query<{plano:string;status:string;trial:string;paid:string}>("SELECT plano,status,trial_ate::text trial,subscription_ends_on::text paid FROM company WHERE id=$1",[ids.a])).rows[0]
+ assert.deepEqual(saved,{plano:'starter',status:'active',trial:'2026-11-20',paid:'2027-02-28'})
+ await assert.rejects(db.query("UPDATE company SET plano='desconhecido' WHERE id=$1",[ids.a]))
+ }finally{await db.close()}
+})
+
 test('Revisões contratuais preservam competências, fechamentos e histórico sem duplicar pedidos',async()=>{
  const db=await fixture();try{
  await login(db,ids.owner)
