@@ -39,7 +39,7 @@ export function PublicHeader({ c, slug }: { c: any; slug: string }) {
     </>
   );
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-white/15 bg-slate-950 text-white shadow-lg">
+    <header className="public-glass-header fixed inset-x-0 top-0 z-40 text-white">
       <div className="container mx-auto flex min-h-20 items-center justify-between gap-4 px-6 py-3">
         <Link
           to="/imoveis/$slug"
@@ -89,9 +89,12 @@ export function PublicHeader({ c, slug }: { c: any; slug: string }) {
 
 export function PublicFooter({ c }: { c: any }) {
   return (
-    <footer id="contato" className="mt-16 scroll-mt-24 bg-slate-950 text-white">
-      <div className="container mx-auto grid gap-10 px-6 py-14 md:grid-cols-[1.4fr_1fr_1fr] md:py-20">
-        <div id="sobre" className="scroll-mt-24">
+    <footer
+      id="contato"
+      className="public-glass-footer relative mt-16 scroll-mt-24 overflow-hidden text-white"
+    >
+      <div className="relative container mx-auto grid gap-8 divide-y divide-white/20 px-6 py-12 md:grid-cols-[1.4fr_1fr_1fr] md:divide-y-0 md:divide-x md:py-16">
+        <div id="sobre" className="scroll-mt-24 md:pr-8">
           <p className="text-xs uppercase tracking-[0.2em] text-slate-300">Seu próximo capítulo</p>
           <h2 className="mt-3 font-serif-luxe text-3xl">{c.name}</h2>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-300">
@@ -100,7 +103,7 @@ export function PublicFooter({ c }: { c: any }) {
           </p>
           {c.creci && <p className="mt-4 text-xs text-slate-300">CRECI {c.creci}</p>}
         </div>
-        <div>
+        <div className="pt-8 md:pt-0 md:pl-8">
           <h3 className="text-sm font-semibold">Vamos conversar</h3>
           <div className="mt-5 flex flex-col items-start gap-4 text-sm text-slate-200">
             {c.telefone && (
@@ -128,7 +131,7 @@ export function PublicFooter({ c }: { c: any }) {
             )}
           </div>
         </div>
-        <div>
+        <div className="pt-8 md:pt-0 md:pl-8">
           <h3 className="text-sm font-semibold">Explore a coleção</h3>
           <Link
             to="/imoveis/$slug"

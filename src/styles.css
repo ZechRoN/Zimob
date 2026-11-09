@@ -510,3 +510,43 @@
   background-size: 48px 48px;
 }
 
+
+/* Public pages retain legible light surfaces even when the back office is dark. */
+.public-showcase {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --border: #cbd5e1;
+  --input: #cbd5e1;
+  --app-card: #ffffff;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --primary-foreground: #ffffff;
+}
+.public-glass-header {
+  background: rgba(9, 18, 36, .88);
+  border-bottom: 1px solid rgba(255,255,255,.24);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 12px 40px rgba(2,6,23,.16);
+}
+.public-glass-footer {
+  background: radial-gradient(ellipse at 12% 0%, rgba(59,130,246,.18), transparent 55%), linear-gradient(135deg, #15223a, #080f20);
+  border-top: 1px solid rgba(255,255,255,.25);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+.public-glass-footer > .container {
+  background: rgba(255,255,255,.035);
+}
+@supports (backdrop-filter: blur(20px)) {
+  .public-glass-header { background: rgba(9,18,36,.78); backdrop-filter: blur(24px) saturate(155%); }
+  .public-glass-footer > .container { backdrop-filter: blur(20px) saturate(130%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .public-glass-header { background: #091224; backdrop-filter: none; }
+  .public-glass-footer > .container { backdrop-filter: none; }
+}
