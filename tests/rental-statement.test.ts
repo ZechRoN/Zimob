@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rentalStatement } from '../src/lib/rental-statement';
+import { rentalStatement, rentalTransferStatement } from '../src/lib/rental-statement';
 import type { RentalClosing } from '../src/lib/rentals';
 
 const closing = { id: 'registro-1', month: '2026-10-01', revision: 2, status: 'closed', closed_at: '2026-10-11T12:00:00Z', cancelled_at: null, cancellation_reason: null,
@@ -26,4 +26,16 @@ test('Demonstrativo cancelado informa situação, data e motivo sem perder valor
   assert.ok(result.html.includes('12/10/2026'));
   assert.ok(result.html.includes('&lt;b&gt;Correção&lt;/b&gt;'));
   assert.ok(result.html.includes('850,25'));
+});
+
+test('Demonstrativo após a baixa identifica o recebimento do locatário', () => {
+  const receipt = { id: 'receipt-1', amount: 1000, paid_on: '2026-11-12' };
+  const statement = rentalTransferStatement(closing, receipt, false, 'receipt');
+  assert.match(statement.html, /Recebimento do locatário de 12\/11\/2026/);
+  assert.match(statement.html, /1\.000,00/);
+  assert.doesNotMatch(statement.html, /<h2>Repasse de/);
+  assert.match(
+    rentalTransferStatement(closing, receipt, true, 'receipt').html,
+    /Recebimento do locatário estornado/,
+  );
 });

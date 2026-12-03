@@ -15,6 +15,9 @@ export type Person = {
   document: string | null;
   roles: PersonRole[];
   email: string | null;
+  email_2?: string | null;
+  email_3?: string | null;
+  email_4?: string | null;
   phone: string | null;
   rg: string | null;
   birth_date: string | null;
@@ -76,6 +79,9 @@ export function personPayload(values: Record<string, string>, roles: string[]) {
     document,
     roles: [...new Set(roles)] as PersonRole[],
     email: optional(values.email)?.toLowerCase() || null,
+    email_2: optional(values.email_2)?.toLowerCase() ?? null,
+    email_3: optional(values.email_3)?.toLowerCase() ?? null,
+    email_4: optional(values.email_4)?.toLowerCase() ?? null,
     phone: optional(values.phone),
     rg: values.kind === "pf" ? optional(values.rg) : null,
     birth_date: birth,

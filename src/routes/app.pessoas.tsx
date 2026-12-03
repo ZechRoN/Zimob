@@ -65,7 +65,7 @@ function PeoplePage() {
       if (term) {
         const doc = term.replace(/[. /-]/g, "").toUpperCase();
         q = q.or(
-          `name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%,document.ilike.%${doc}%,representative.ilike.%${term}%`,
+          `name.ilike.%${term}%,email.ilike.%${term}%,email_2.ilike.%${term}%,email_3.ilike.%${term}%,email_4.ilike.%${term}%,phone.ilike.%${term}%,document.ilike.%${doc}%,representative.ilike.%${term}%`,
         );
       }
       const { data, error, count } = await q

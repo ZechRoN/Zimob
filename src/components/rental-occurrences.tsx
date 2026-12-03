@@ -77,11 +77,14 @@ function OccurrenceForm({
   pending: boolean;
   onSave: (values: Json) => void;
 }) {
+  const Fields = row ? "details" : "div";
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
+        const submitter = (e.nativeEvent as SubmitEvent).submitter;
+        const closing = submitter?.getAttribute("value") === "complete";
         const fd = new FormData(e.currentTarget);
         const values: Record<string, Json> = {};
         for (const key of [
@@ -93,9 +96,9 @@ function OccurrenceForm({
           "responsible",
           "executor",
           "note",
-          "audience",
         ])
           values[key] = String(fd.get(key) || "").trim();
+        values.audience = "internal";
         values.due_date = String(fd.get("due_date") || "") || null;
         values.cost_party = String(fd.get("cost_party") || "") || null;
         values.estimated_cost =
@@ -103,13 +106,25 @@ function OccurrenceForm({
         if (row) {
           values.id = row.id;
           values.expected = row.updated_at;
-          values.status = String(fd.get("status"));
+          values.status = closing ? "completed" : String(fd.get("status"));
+          if (closing) {
+            onSave({ id: row.id, expected: row.updated_at, status: "completed", note: values.note || "Ocorrência encerrada" });
+            return;
+          }
         }
         onSave(values);
       }}
     >
       <fieldset disabled={pending} className="space-y-4">
-        <div>
+        {row && (
+          <div>
+            <Label htmlFor="occ-note">Anotação do atendimento</Label>
+            <Textarea id="occ-note" name="note" rows={5} maxLength={5000} />
+          </div>
+        )}
+        <Fields className="space-y-4">
+          {row && <summary className="cursor-pointer text-sm font-medium">Editar dados do atendimento</summary>}
+          <div>
           <Label htmlFor="occ-title">Título</Label>
           <Input
             id="occ-title"
@@ -174,42 +189,48 @@ function OccurrenceForm({
               defaultValue={row?.due_date || ""}
             />
           </div>
-          <div>
-            <Label htmlFor="occ-executor">Prestador / quem fará o reparo</Label>
-            <Input
-              id="occ-executor"
-              name="executor"
-              maxLength={200}
-              defaultValue={row?.executor || ""}
-            />
-          </div>
-          <div>
-            <Label htmlFor="occ-estimated_cost">Orçamento (R$)</Label>
-            <Input
-              id="occ-estimated_cost"
-              name="estimated_cost"
-              type="number"
-              min="0"
-              max="999999999999.99"
-              step="0.01"
-              defaultValue={row?.estimated_cost ?? ""}
-            />
-          </div>
-          <Choices
-            name="cost_party"
-            label="Quem assume o custo"
-            options={PARTY}
-            value={row?.cost_party}
-            optional
-          />
         </div>
-        {row && (
-          <p className="text-sm text-muted-foreground">
-            Aprovar exige orçamento, responsável pelo custo e comentário. Alterar orçamento ou
-            responsável pelo custo invalida a aprovação. Agendamento e execução exigem aprovação.
-          </p>
-        )}
-        <div>
+        <details className="space-y-3 rounded-lg border p-3">
+          <summary className="cursor-pointer font-medium">Dados de manutenção (opcional)</summary>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="occ-executor">Prestador / quem fará o reparo</Label>
+              <Input
+                id="occ-executor"
+                name="executor"
+                maxLength={200}
+                defaultValue={row?.executor || ""}
+              />
+            </div>
+            <div>
+              <Label htmlFor="occ-estimated_cost">Orçamento (R$)</Label>
+              <Input
+                id="occ-estimated_cost"
+                name="estimated_cost"
+                type="number"
+                min="0"
+                max="999999999999.99"
+                step="0.01"
+                defaultValue={row?.estimated_cost ?? ""}
+              />
+            </div>
+            <Choices
+              name="cost_party"
+              label="Quem assume o custo"
+              options={PARTY}
+              value={row?.cost_party}
+              optional
+            />
+          </div>
+          {row && (
+            <p className="text-sm text-muted-foreground">
+              Aprovar exige orçamento, responsável pelo custo e comentário. Alterar orçamento ou
+              responsável pelo custo invalida a aprovação. Agendamento e execução exigem aprovação.
+            </p>
+          )}
+        </details>
+        </Fields>
+        {!row && <div>
           <Label htmlFor="occ-note">
             {row ? "Justificativa / atualização" : "Observação inicial"}
           </Label>
@@ -219,20 +240,19 @@ function OccurrenceForm({
             maxLength={5000}
             placeholder={row ? "Explique a mudança, autorização, conclusão ou reabertura" : ""}
           />
-        </div>
-        <Choices
-          name="audience"
-          label="Destinatário da observação"
-          options={AUDIENCE}
-          value="internal"
-        />
+        </div>}
         <p className="text-xs text-muted-foreground">
-          O destinatário é um rótulo interno do atendimento. Esta observação não aparece no portal.
-          Para compartilhar, use Conversa com o proprietário após salvar.
+          Esta observação fica com a equipe. Para falar com o proprietário ou o locatário, abra as
+          mensagens do atendimento após salvar.
         </p>
         <Button type="submit">
           {pending ? "Salvando…" : row ? "Salvar atualização" : "Abrir ocorrência"}
         </Button>
+        {row && row.status !== "completed" && (
+          <div className="border-t pt-4">
+            <Button type="submit" variant="outline" value="complete" formNoValidate>Encerrar ocorrência</Button>
+          </div>
+        )}
       </fieldset>
     </form>
   );
@@ -380,7 +400,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
           if (!open && !save.isPending) setForm(null);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{form?.row ? "Atualizar ocorrência" : "Nova ocorrência"}</DialogTitle>
             <DialogDescription>
@@ -403,7 +423,7 @@ export function RentalOccurrences({ contract, initialOccurrence = null }: { cont
           if (!open && !documentsBusy && !creditBusy && !checklistBusy && !portalBusy && !tenantBusy) setView(null);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{view?.title}</DialogTitle>
             <DialogDescription>

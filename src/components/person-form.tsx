@@ -23,6 +23,7 @@ export function PersonForm({
         id={"person-" + name}
         name={name}
         type={type}
+        required={name === "email"}
         maxLength={maxLength}
         defaultValue={String(person?.[name] || "")}
       />
@@ -74,7 +75,10 @@ export function PersonForm({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {field("document", kind === "pf" ? "CPF (opcional)" : "CNPJ (opcional)", "text", 20)}
-          {field("email", "Email", "email", 200)}
+          {field("email", "E-mail principal *", "email", 200)}
+          {field("email_2", "E-mail 2", "email", 200)}
+          {field("email_3", "E-mail 3", "email", 200)}
+          {field("email_4", "E-mail 4", "email", 200)}
           {field("phone", "Telefone", "tel", 40)}
           {kind === "pf" ? (
             <>

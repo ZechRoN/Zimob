@@ -261,6 +261,13 @@ function Rentals() {
           Central de ocorrências
         </Button>
         <Button
+          variant={section === "transfers" ? "default" : "outline"}
+          aria-pressed={section === "transfers"}
+          onClick={() => setSection("transfers")}
+        >
+          Repasses aos proprietários
+        </Button>
+        <Button
           variant={section === "closings" ? "default" : "outline"}
           aria-pressed={section === "closings"}
           onClick={() => setSection("closings")}
@@ -300,6 +307,8 @@ function Rentals() {
             setDetail(row);
           }}
         />
+      ) : section === "transfers" && cid ? (
+        <RentalClosingLedger key={`transfers-${cid}`} companyId={cid} transfers />
       ) : section === "closings" && cid ? (
         <RentalClosingLedger key={cid} companyId={cid} />
       ) : section === "occurrences" && cid ? (

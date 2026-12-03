@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,8 +7,17 @@ import { Label } from "@/components/ui/label";
 import { rentalMoney, type RentalClosing } from "@/lib/rentals";
 import { registryError } from "@/lib/people-property";
 import { toast } from "sonner";
-import { rentalStatement } from '@/lib/rental-statement';
+import { rentalStatement, rentalTransferStatement } from '@/lib/rental-statement';
 import { cashSummary } from '@/lib/rental-cash-summary';
+
+function downloadStatement({ html, filename }: { html: string; filename: string }) {
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
 
 export type CashEntry = {
   id: string;
@@ -22,10 +31,19 @@ export type CashEntry = {
   created_by: string;
   created_at: string;
 };
-export function RentalCash({ closing }: { closing: RentalClosing }) {
+export function RentalCash({
+  closing,
+  onBusyChange,
+  initialKind = "receipt",
+}: {
+  closing: RentalClosing;
+  onBusyChange?: (busy: boolean) => void;
+  initialKind?: CashEntry["kind"];
+}) {
+  const formId = useId();
   const qc = useQueryClient();
   const key = ["rental-cash", closing.company_id, closing.id];
-  const [kind, setKind] = useState<"receipt" | "transfer">("receipt");
+  const [kind, setKind] = useState<CashEntry["kind"]>(initialKind);
   const q = useQuery({
     queryKey: key,
     queryFn: async () => {
@@ -43,15 +61,45 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
   });
   const save = useMutation({
     mutationFn: async (payload: Omit<CashEntry, "id" | "created_at" | "created_by">) => {
-      const { error } = await supabase.from("rental_cash_entry").insert(payload);
+      const { data, error } = await supabase.from("rental_cash_entry").insert(payload).select("id").single();
       if (error) throw error;
+      return data.id;
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: key });
-      toast.success("Registro preservado no histórico.");
+    onSuccess: async (id, payload) => {
+      await qc.invalidateQueries({ queryKey: key });
+      if (payload.kind === "transfer" && !payload.reverses_id) {
+        toast.success("Repasse registrado. O extrato do proprietário está disponível.");
+      } else if (payload.kind === "receipt" && !payload.reverses_id) {
+        if (initialKind === "transfer") {
+          downloadStatement(rentalTransferStatement(closing, { ...payload, id }, false, "receipt"));
+        }
+        toast.success("Recebimento registrado. O demonstrativo do proprietário está disponível.");
+      } else {
+        toast.success("Registro preservado no histórico.");
+      }
     },
     onError: (e) => toast.error(registryError(e)),
   });
+  const downloadTransfer = useMutation({
+    mutationFn: async (row: CashEntry) => {
+      const [currentClosing, reversal] = await Promise.all([
+        supabase.from("rental_closing").select("*").eq("id", closing.id)
+          .eq("company_id", closing.company_id).single(),
+        supabase.from("rental_cash_entry").select("id").eq("reverses_id", row.id)
+          .eq("company_id", closing.company_id).eq("closing_id", closing.id).maybeSingle(),
+      ]);
+      if (currentClosing.error) throw currentClosing.error;
+      if (reversal.error) throw reversal.error;
+      return rentalTransferStatement(currentClosing.data as unknown as RentalClosing, row, !!reversal.data, row.kind);
+    },
+    onSuccess: downloadStatement,
+    onError: (error) => toast.error(registryError(error)),
+  });
+  const busy = save.isPending || downloadTransfer.isPending;
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
   const rows = q.data ?? [];
   const receipt=cashSummary(closing.snapshot.preview.tenant_total,rows.filter(row=>row.kind==='receipt'));
   const transfer=cashSummary(closing.snapshot.preview.owner_total,rows.filter(row=>row.kind==='transfer'));
@@ -67,7 +115,7 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
   return (
     <section className="space-y-3 rounded-lg border p-3">
       <h3 className="font-semibold">Recebimentos e repasses</h3>
-      <Button variant="outline" disabled={q.isPending||q.isError||q.isFetching||save.isPending} onClick={downloadPayments}>Baixar demonstrativo com pagamentos</Button>
+      <Button variant="outline" disabled={q.isPending||q.isError||q.isFetching||busy} onClick={downloadPayments}>Baixar demonstrativo com pagamentos</Button>
       <p className="text-xs text-muted-foreground">
         Registro manual de pagamento já realizado. Informe a referência do comprovante. Não emite
         nem dá baixa em boleto bancário.
@@ -105,7 +153,7 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={save.isPending}
+                  disabled={busy}
                   onClick={() => {
                     const reason = window.prompt("Motivo do estorno (mínimo 3 caracteres)");
                     if (reason && reason.trim().length >= 3)
@@ -121,6 +169,16 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
                   }}
                 >
                   Estornar
+                </Button>
+              )}
+              {row.kind === "receipt" && !row.reverses_id && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => downloadTransfer.mutate(row)}>
+                  Baixar demonstrativo do proprietário
+                </Button>
+              )}
+              {row.kind === "transfer" && !row.reverses_id && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => downloadTransfer.mutate(row)}>
+                  Baixar extrato do proprietário
                 </Button>
               )}
             </article>
@@ -146,19 +204,20 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
                 );
               }}
             >
-              <Label htmlFor="cash-kind">Tipo de pagamento</Label>
+              <Label htmlFor={formId + "-kind"}>Tipo de pagamento</Label>
               <select
-                id="cash-kind"
+                id={formId + "-kind"}
                 value={kind}
                 onChange={(e) => setKind(e.target.value as typeof kind)}
+                disabled={busy}
                 className="w-full border rounded p-2"
               >
                 <option value="receipt">Recebimento do locatário</option>
                 <option value="transfer">Repasse ao proprietário</option>
               </select>
-              <Label htmlFor="cash-amount">Valor efetivamente pago (R$)</Label>
+              <Label htmlFor={formId + "-amount"}>Valor efetivamente pago (R$)</Label>
               <Input
-                id="cash-amount"
+                id={formId + "-amount"}
                 name="amount"
                 type="number"
                 min="0.01"
@@ -166,12 +225,12 @@ export function RentalCash({ closing }: { closing: RentalClosing }) {
                 step="0.01"
                 required
               />
-              <Label htmlFor="cash-date">Data do pagamento</Label>
-              <Input id="cash-date" name="paid_on" type="date" required />
-              <Label htmlFor="cash-reference">Referência do comprovante / observação</Label>
-              <Input id="cash-reference" name="reference" minLength={3} maxLength={500} required />
-              <Button disabled={save.isPending} type="submit">
-                Registrar pagamento realizado
+              <Label htmlFor={formId + "-date"}>Data do pagamento</Label>
+              <Input id={formId + "-date"} name="paid_on" type="date" required />
+              <Label htmlFor={formId + "-reference"}>Referência do comprovante / observação</Label>
+              <Input id={formId + "-reference"} name="reference" minLength={3} maxLength={500} required />
+              <Button disabled={busy} type="submit">
+                {kind === "transfer" ? "Registrar repasse realizado" : "Registrar pagamento realizado"}
               </Button>
             </form>
           )}

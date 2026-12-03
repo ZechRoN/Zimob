@@ -1,3 +1,4 @@
+import { parseDecimalInput } from "@/lib/money-input";
 import { leadInterest } from '@/lib/domain-input';
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ function Leads() {
       const { error } = await supabase.from("lead").insert({
         company_id: cu!.company.id, name: f.name, phone: f.phone, email: f.email,
         source: f.source || "site", interest_type: leadInterest(f.interest_type) || null, notes: f.notes || null,
-        budget_max: f.budget_max ? Number(f.budget_max) : null,
+        budget_max: f.budget_max ? parseDecimalInput(f.budget_max, 999999999999.99) : null,
       });
       if (error) throw error;
     },
@@ -105,7 +106,7 @@ function Leads() {
                   </SelectContent></Select>
                 </div>
               </div>
-              <div><Label>Orçamento máx (R$)</Label><Input name="budget_max" type="number" /></div>
+              <div><Label htmlFor="lead-budget">Orçamento máx (R$)</Label><Input id="lead-budget" name="budget_max" inputMode="decimal" placeholder="Ex.: 3.500,00" /></div>
               <div><Label>Observações</Label><Textarea name="notes" rows={2} /></div>
               <Button type="submit" className="w-full bg-brand text-brand-foreground">Criar lead</Button>
             </form>
